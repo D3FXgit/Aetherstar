@@ -111,6 +111,18 @@ function secondsToMs(seconds: number | undefined): number | undefined {
   return seconds === undefined ? undefined : seconds * 1000
 }
 
+/**
+ * `#YEAR`: the release year, from the first run of four digits ("1985-1986"
+ * -> 1985), kept only when it is a plausible year (1900-2100). Mirrors
+ * parseYearTag in electron/library/parser.cjs.
+ */
+function parseYearTag(value: string | undefined): number | undefined {
+  const match = value?.trim().match(/\d{4}/)
+  if (!match) return undefined
+  const year = Number(match[0])
+  return year >= 1900 && year <= 2100 ? year : undefined
+}
+
 /** `#CALCMEDLEY`: undefined when absent/empty, false for an explicit off switch, true otherwise. */
 function parseOptionalSwitch(value: string | undefined): boolean | undefined {
   if (value === undefined || value.trim() === '') return undefined
@@ -169,6 +181,7 @@ function buildMeta(tags: Map<string, string>): SongMeta {
     volume: parseOptionalNumber(tags.get('VOLUME')),
     language: optionalTag(tags, 'LANGUAGE'),
     edition: optionalTag(tags, 'EDITION'),
+    year: parseYearTag(tags.get('YEAR')),
     // Playback window and medley/preview hints. Units follow the UltraStar
     // format: #START is seconds (exposed as ms, to pair with #END), #END is
     // ms, #PREVIEWSTART is seconds, the medley tags are beats. All undefined

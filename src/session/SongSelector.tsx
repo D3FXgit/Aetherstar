@@ -21,8 +21,8 @@ import {
   letterOf,
   seededShuffle,
   sortByYear,
-  type RailMode,
 } from './songSelect/filters'
+import { useRailStore } from './songSelect/railStore'
 import { useSongSelection } from './songSelect/useSongSelection'
 import { useSongHighscores } from './songSelect/useSongHighscores'
 import { useSelectorShortcuts } from './songSelect/useSelectorShortcuts'
@@ -74,8 +74,10 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
   const sessionMode = useSessionStore((state) => state.mode)
   const jukebox = sessionMode === 'jukebox'
   // The right-hand rail jumps by title letter or by release decade; one key is active at a time.
-  const [railMode, setRailMode] = useState<RailMode>('letters')
-  const [activeRailKey, setActiveRailKey] = useState<string | null>(null)
+  const railMode = useRailStore((state) => state.mode)
+  const activeRailKey = useRailStore((state) => state.activeKey)
+  const setRailMode = useRailStore((state) => state.setMode)
+  const setActiveRailKey = useRailStore((state) => state.setActiveKey)
   const [shuffleSeed, setShuffleSeed] = useState(0)
 
   // The folder is the user's and changes behind the app's back, so opening the
@@ -208,10 +210,7 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
           activeKey={activeRailKey}
           onChange={setActiveRailKey}
           mode={railMode}
-          onModeChange={(mode) => {
-            setRailMode(mode)
-            setActiveRailKey(null)
-          }}
+          onModeChange={setRailMode}
         />
       </div>
 

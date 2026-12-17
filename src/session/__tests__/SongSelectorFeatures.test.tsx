@@ -324,6 +324,21 @@ describe('SongSelector: browse by decade', () => {
     expect(gridTitles()).toEqual(['Early Eighties', 'Late Eighties'])
   })
 
+  it('keeps the chosen decade after leaving the song list and coming back', async () => {
+    const first = render(<SongSelector onSongPicked={vi.fn()} />)
+    let rail = await screen.findByTestId('jump-to-nav')
+    await userEvent.click(within(rail).getByRole('button', { name: 'Decades' }))
+    await userEvent.click(within(rail).getByRole('button', { name: /1990s/ }))
+    first.unmount()
+
+    render(<SongSelector onSongPicked={vi.fn()} />)
+    rail = await screen.findByTestId('jump-to-nav')
+
+    expect(within(rail).getByRole('button', { name: 'Decades' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(rail).getByRole('button', { name: /1990s/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(gridTitles()).toEqual(['Nineties'])
+  })
+
   it('cycles the sort chip from Title to Year', async () => {
     useLibraryStore.setState({ filters: { sort: 'title' } })
     render(<SongSelector onSongPicked={vi.fn()} />)

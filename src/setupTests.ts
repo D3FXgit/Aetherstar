@@ -1,4 +1,6 @@
 import '@testing-library/jest-dom'
+import { beforeEach } from 'vitest'
+import { useRailStore } from './session/songSelect/railStore'
 
 // jsdom has no ResizeObserver, which several layout hooks observe on mount.
 // Tests that need
@@ -23,3 +25,10 @@ if (typeof HTMLMediaElement !== 'undefined') {
   HTMLMediaElement.prototype.pause = () => {}
   HTMLMediaElement.prototype.load = () => {}
 }
+
+// The song selector's rail choice is a module-level store that deliberately
+// outlives the selector (see railStore.ts), so it would also outlive a test:
+// start every test from the default A–Z rail.
+beforeEach(() => {
+  useRailStore.setState({ mode: 'letters', activeKey: null })
+})

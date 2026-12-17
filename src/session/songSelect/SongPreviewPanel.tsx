@@ -82,6 +82,7 @@ export function SongPreviewPanel({
             </div>
             <div className="flex flex-wrap items-center" style={{ marginTop: u(18), gap: u(10) }}>
               <span style={metaChipStyle}>{formatDuration(selected.durationMs)}</span>
+              {selected.year && <span style={metaChipStyle}>{t('songSelect.meta.year', { year: String(selected.year) })}</span>}
               {selected.isDuet && <span style={metaChipStyle}>{t('songSelect.meta.duet')}</span>}
               {selected.hasVideo && <span style={metaChipStyle}>{t('songSelect.meta.video')}</span>}
               {selected.language && <span style={metaChipStyle}>{selected.language}</span>}

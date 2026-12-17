@@ -7,6 +7,8 @@ export interface LibrarySong {
   title: string
   language?: string
   edition?: string
+  /** Release year from the chart's #YEAR tag; undefined when absent or implausible. */
+  year?: number
   durationMs: number
   thumbnailPath: string | null
   mp3Path: string | null
@@ -73,7 +75,7 @@ export interface ScanErrorEntry {
   timestamp: number
 }
 
-export type LibrarySortOrder = 'artist' | 'title' | 'recent' | 'recentlySung' | 'mostSung'
+export type LibrarySortOrder = 'artist' | 'title' | 'recent' | 'recentlySung' | 'mostSung' | 'year'
 
 export interface LibrarySearchFilters {
   query?: string

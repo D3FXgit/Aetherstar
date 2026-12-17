@@ -130,6 +130,19 @@ function secondsToMs(seconds) {
   return seconds === undefined ? undefined : seconds * 1000
 }
 
+/**
+ * `#YEAR`: the release year, from the first run of four digits ("1985-1986"
+ * -> 1985), kept only when it is a plausible year (1900-2100). Anything else
+ * ("198x", "0", empty) is unknown rather than a bogus year.
+ */
+function parseYearTag(value) {
+  if (value === undefined || value === null) return undefined
+  const match = String(value).trim().match(/\d{4}/)
+  if (!match) return undefined
+  const year = Number(match[0])
+  return year >= 1900 && year <= 2100 ? year : undefined
+}
+
 /** `#CALCMEDLEY`: undefined when absent/empty, false for an explicit off switch, true otherwise. */
 function parseOptionalSwitch(value) {
   if (value === undefined || value === null || String(value).trim() === '') return undefined
@@ -192,6 +205,7 @@ function buildMeta(tags) {
     volume: parseOptionalNumber(tags.get('VOLUME')),
     language: optionalTag(tags, 'LANGUAGE'),
     edition: optionalTag(tags, 'EDITION'),
+    year: parseYearTag(tags.get('YEAR')),
     // Playback window and medley/preview hints. Units follow the UltraStar
     // format: #START is seconds (exposed as ms, to pair with #END), #END is
     // ms, #PREVIEWSTART is seconds, the medley tags are beats. All undefined

@@ -301,6 +301,39 @@ describe('runScan', () => {
     expect(song.previewStartSec).toBe(30)
     expect(song.thumbnailPath).toBe('/thumbs/old.jpg')
   })
+
+  it('backfills year for an unchanged song indexed before the column existed, without a full re-index', async () => {
+    const dir = path.join(root, 'Old')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'notes.txt'),
+      '#ARTIST:O\n#TITLE:S\n#MP3:song.mp3\n#BPM:200\n#GAP:0\n#YEAR:1983\n: 0 2 60 hi\nE\n',
+      'utf-8',
+    )
+    fs.writeFileSync(path.join(dir, 'song.mp3'), 'fake-mp3-bytes')
+    await runScan({ rootPath: root, db })
+    // Simulate a row written by the previous app version (meta_version 1, no year).
+    db.prepare('UPDATE songs SET year = NULL, meta_version = 1, thumbnail_path = ?').run('/thumbs/old.jpg')
+
+    const dbModule = require('../db.cjs')
+    const originalUpsert = dbModule.upsertSong
+    let upsertCount = 0
+    dbModule.upsertSong = (...args) => {
+      upsertCount++
+      return originalUpsert(...args)
+    }
+    try {
+      await runScan({ rootPath: root, db })
+    } finally {
+      dbModule.upsertSong = originalUpsert
+    }
+
+    expect(upsertCount).toBe(0)
+    const song = getSong(db, dir)
+    expect(song.year).toBe(1983)
+    expect(song.thumbnailPath).toBe('/thumbs/old.jpg')
+    expect(db.prepare('SELECT meta_version FROM songs WHERE path = ?').get(dir).meta_version).toBe(2)
+  })
 })
 
 describe('runScan — stems', () => {

@@ -12,7 +12,17 @@ import type { LibrarySong } from '../library/types'
 import { usePlayersStore } from '../players/store'
 import { useSessionStore } from './sessionStore'
 import { DESIGN_UNIT, SURFACE, TEXT, VIEWPORT_HEIGHT, u } from './songSelect/layout'
-import { distinctLanguages, letterCounts, letterOf, seededShuffle } from './songSelect/filters'
+import {
+  decadeCounts,
+  decadeKeyOf,
+  decadeLabel,
+  distinctLanguages,
+  letterCounts,
+  letterOf,
+  seededShuffle,
+  sortByYear,
+} from './songSelect/filters'
+import { useRailStore } from './songSelect/railStore'
 import { useSongSelection } from './songSelect/useSongSelection'
 import { useSongHighscores } from './songSelect/useSongHighscores'
 import { useSelectorShortcuts } from './songSelect/useSelectorShortcuts'
@@ -63,7 +73,11 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
   const playSfx = useSfx((state) => state.play)
   const sessionMode = useSessionStore((state) => state.mode)
   const jukebox = sessionMode === 'jukebox'
-  const [activeLetter, setActiveLetter] = useState<string | null>(null)
+  // The right-hand rail jumps by title letter or by release decade; one key is active at a time.
+  const railMode = useRailStore((state) => state.mode)
+  const activeRailKey = useRailStore((state) => state.activeKey)
+  const setRailMode = useRailStore((state) => state.setMode)
+  const setActiveRailKey = useRailStore((state) => state.setActiveKey)
   const [shuffleSeed, setShuffleSeed] = useState(0)
 
   // The folder is the user's and changes behind the app's back, so opening the
@@ -82,11 +96,24 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, [])
 
-  const letters = useMemo(() => letterCounts(results), [results])
+  const railEntries = useMemo(
+    () =>
+      railMode === 'decades'
+        ? decadeCounts(results).map(([key, count]) => ({ key, label: decadeLabel(key), count }))
+        : letterCounts(results).map(([letter, count]) => ({ key: letter, label: letter, count })),
+    [results, railMode],
+  )
+  const activeRailLabel = railEntries.find((entry) => entry.key === activeRailKey)?.label ?? activeRailKey
   const visibleSongs = useMemo(() => {
-    const filtered = activeLetter ? results.filter((song) => letterOf(song) === activeLetter) : results
+    let filtered = results
+    if (activeRailKey && railMode === 'decades') {
+      // A decade reads as a stretch of time, so it runs oldest first.
+      filtered = sortByYear(results.filter((song) => decadeKeyOf(song) === activeRailKey))
+    } else if (activeRailKey) {
+      filtered = results.filter((song) => letterOf(song) === activeRailKey)
+    }
     return shuffleSeed === 0 ? filtered : seededShuffle(filtered, shuffleSeed)
-  }, [results, activeLetter, shuffleSeed])
+  }, [results, railMode, activeRailKey, shuffleSeed])
 
   // The grid's own order is what "the next song" means when a preview plays out.
   const { selected, revealSelected, handleSelect, handleQuickStart, handleHover, handleStart } = useSongSelection(
@@ -150,9 +177,9 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
         mode={sessionMode}
         visibleCount={visibleSongs.length}
         resultCount={results.length}
-        activeLetter={activeLetter}
+        activeLetter={activeRailLabel}
         scanErrors={scanErrors}
-        onClearLetter={() => setActiveLetter(null)}
+        onClearLetter={() => setActiveRailKey(null)}
         onQueryChange={searchQuery}
       />
 
@@ -172,13 +199,19 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
           selectedPath={selectedPath}
           revealSelected={revealSelected}
           favorites={favorites}
-          resetKey={`${activeLetter}#${shuffleSeed}`}
+          resetKey={`${railMode}:${activeRailKey}#${shuffleSeed}`}
           filters={filters}
           onSelect={handleSelect}
           onQuickStart={handleQuickStart}
           onHover={handleHover}
         />
-        <JumpToNav letters={letters} activeLetter={activeLetter} onChange={setActiveLetter} />
+        <JumpToNav
+          entries={railEntries}
+          activeKey={activeRailKey}
+          onChange={setActiveRailKey}
+          mode={railMode}
+          onModeChange={setRailMode}
+        />
       </div>
 
       {jukebox && <JukeboxQueueStrip shuffleSource={visibleSongs} />}

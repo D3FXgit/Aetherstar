@@ -85,7 +85,7 @@ const SongTile = memo(function SongTile({
           <span className="truncate">{song.title}</span>
         </div>
         <div className="truncate" style={{ fontSize: u(15), fontWeight: 500, color: TEXT.secondary, marginTop: u(3) }}>
-          {song.artist}
+          {song.year ? `${song.artist} · ${song.year}` : song.artist}
         </div>
       </div>
       {song.isDuet && (

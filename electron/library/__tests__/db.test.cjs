@@ -258,6 +258,22 @@ describe('library_roots + songs queries', () => {
 })
 
 // Per-song loudness (electron/library/loudness.cjs -> src/audio/loudness.ts).
+describe('release year', () => {
+  it('stores year and sorts by it with unknown years last', () => {
+    const db = openDb(':memory:')
+    addRoot(db, '/library')
+    upsertSong(db, makeSongRow({ path: '/library/a', artist: 'A', year: 1999 }))
+    upsertSong(db, makeSongRow({ path: '/library/b', artist: 'B', year: null }))
+    upsertSong(db, makeSongRow({ path: '/library/c', artist: 'C', year: 1983 }))
+
+    const sorted = search(db, { sort: 'year' })
+    expect(sorted.map((s) => s.path)).toEqual(['/library/c', '/library/a', '/library/b'])
+    expect(sorted[0].year).toBe(1983)
+    expect(sorted[2].year).toBeUndefined()
+    db.close()
+  })
+})
+
 describe('loudness', () => {
   let db
 

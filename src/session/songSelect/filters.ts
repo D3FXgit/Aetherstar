@@ -11,6 +11,7 @@ export const SORT_LABEL_KEYS: Record<LibrarySortOrder, string> = {
   recent: 'songSelect.sort.recent',
   recentlySung: 'songSelect.sort.recentlySung',
   mostSung: 'songSelect.sort.mostSung',
+  year: 'songSelect.sort.year',
 }
 
 /** The value after `current` in `values`, wrapping through `undefined` (no filter). */

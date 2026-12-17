@@ -33,6 +33,19 @@ describe('parseTags', () => {
     expect(meta.videoGap).toBe(1.5)
   })
 
+  it('reads #YEAR as a plausible four-digit year', () => {
+    const yearOf = (value) =>
+      parseTags(`#ARTIST:Test\n#TITLE:Song\n#MP3:test.mp3\n${value === null ? '' : `#YEAR:${value}\n`}`).year
+    expect(yearOf('1983')).toBe(1983)
+    expect(yearOf(' 1983 ')).toBe(1983)
+    expect(yearOf('1985-1986')).toBe(1985)
+    expect(yearOf('198x')).toBeUndefined()
+    expect(yearOf('0')).toBeUndefined()
+    expect(yearOf('1850')).toBeUndefined()
+    expect(yearOf('')).toBeUndefined()
+    expect(yearOf(null)).toBeUndefined()
+  })
+
   it('defaults an unparseable BPM/GAP value to 0 instead of NaN', () => {
     const text = '#ARTIST:Test\n#TITLE:Song\n#MP3:test.mp3\n#BPM:not-a-number\n'
     expect(parseTags(text).bpm).toBe(0)

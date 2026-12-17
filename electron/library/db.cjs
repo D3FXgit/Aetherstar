@@ -132,6 +132,8 @@ function openDb(dbPath) {
   // SONG_META_VERSION). Rows indexed before it existed read 0, which is how an
   // unchanged song still gets newly-added columns filled on the next rescan.
   addColumnIfMissing(db, 'songs', 'meta_version', 'INTEGER NOT NULL DEFAULT 0')
+  // #YEAR, the release year; null when the chart has none or it is not a plausible year.
+  addColumnIfMissing(db, 'songs', 'year', 'INTEGER')
   return db
 }
 
@@ -143,8 +145,9 @@ function openDb(dbPath) {
  * re-index (which would also discard and regenerate every thumbnail).
  *
  * 1: preview_start_sec (#PREVIEWSTART).
+ * 2: year (#YEAR).
  */
-const SONG_META_VERSION = 1
+const SONG_META_VERSION = 2
 
 /** Finite and >= 0, else null: a garbage #PREVIEWSTART must not seek a preview to NaN or before the song. */
 function normalizePreviewStartSec(value) {
@@ -179,12 +182,12 @@ function upsertSong(db, row) {
        path, root_path, artist, title, language, edition, mp3_path, vocals_path, instrumental_path,
        video_path, cover_path,
        thumbnail_path, duration_ms, bpm, gap, is_duet, is_playable, mtime_ms, content_hash, added_at,
-       loudness_lufs, true_peak_dbtp, preview_start_sec, meta_version
+       loudness_lufs, true_peak_dbtp, preview_start_sec, meta_version, year
      ) VALUES (
        @path, @rootPath, @artist, @title, @language, @edition, @mp3Path, @vocalsPath, @instrumentalPath,
        @videoPath, @coverPath,
        @thumbnailPath, @durationMs, @bpm, @gap, @isDuet, @isPlayable, @mtimeMs, @contentHash, @addedAt,
-       @loudnessLufs, @truePeakDbtp, @previewStartSec, @metaVersion
+       @loudnessLufs, @truePeakDbtp, @previewStartSec, @metaVersion, @year
      )
      ON CONFLICT(path) DO UPDATE SET
        root_path = excluded.root_path, artist = excluded.artist, title = excluded.title,
@@ -196,6 +199,7 @@ function upsertSong(db, row) {
        is_duet = excluded.is_duet, is_playable = excluded.is_playable,
        mtime_ms = excluded.mtime_ms, content_hash = excluded.content_hash,
        preview_start_sec = excluded.preview_start_sec, meta_version = excluded.meta_version,
+       year = excluded.year,
        -- COALESCE, not a plain overwrite: an ordinary metadata rescan (which
        -- passes no loudness at all) must not throw away a measurement that cost
        -- a full decode to produce. Re-measuring is the loudness pass's job, and
@@ -215,6 +219,7 @@ function upsertSong(db, row) {
     gap: 0,
     loudnessLufs: null,
     truePeakDbtp: null,
+    year: null,
     ...row,
     previewStartSec: normalizePreviewStartSec(row.previewStartSec),
     metaVersion: SONG_META_VERSION,
@@ -228,9 +233,10 @@ function upsertSong(db, row) {
  * song the scan otherwise skips as unchanged. Touches nothing else -- above all
  * not thumbnail_path or the loudness measurement.
  */
-function updateChartMeta(db, songPath, { previewStartSec }) {
-  cachedStatement(db, 'UPDATE songs SET preview_start_sec = ?, meta_version = ? WHERE path = ?').run(
+function updateChartMeta(db, songPath, { previewStartSec, year = null }) {
+  cachedStatement(db, 'UPDATE songs SET preview_start_sec = ?, year = ?, meta_version = ? WHERE path = ?').run(
     normalizePreviewStartSec(previewStartSec),
+    year ?? null,
     SONG_META_VERSION,
     songPath,
   )
@@ -353,6 +359,8 @@ const SORT_ORDER_SQL = {
   recentlySung:
     '(SELECT MAX(played_at) FROM play_history WHERE play_history.song_path = songs.path) DESC NULLS LAST, artist ASC',
   mostSung: '(SELECT COUNT(*) FROM play_history WHERE play_history.song_path = songs.path) DESC, artist ASC',
+  // Oldest first; songs with no known year after every dated one.
+  year: 'year IS NULL, year ASC, artist ASC',
 }
 
 function buildSearchQuery(filters = {}) {
@@ -402,6 +410,7 @@ function toLibrarySong(row) {
     title: row.title,
     language: row.language ?? undefined,
     edition: row.edition ?? undefined,
+    year: row.year ?? undefined,
     durationMs: row.duration_ms,
     // Falls back to the full-size cover until the main process has backfilled
     // a thumbnail (the scan worker cannot make one: no nativeImage in a worker).

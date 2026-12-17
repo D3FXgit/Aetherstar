@@ -261,3 +261,83 @@ describe('SongSelector: jukebox mode', () => {
     expect(screen.getAllByTestId('jukebox-queue-item')).toHaveLength(2)
   })
 })
+
+describe('SongSelector: browse by decade', () => {
+  const EIGHTIES_LATE: LibrarySong = { ...SONG_A, path: '/library/late80s', title: 'Late Eighties', artist: 'Bee', year: 1987 }
+  const EIGHTIES_EARLY: LibrarySong = { ...SONG_A, path: '/library/early80s', title: 'Early Eighties', artist: 'Cee', year: 1983 }
+  const NINETIES: LibrarySong = { ...SONG_A, path: '/library/90s', title: 'Nineties', artist: 'Dee', year: 1999 }
+  const UNDATED: LibrarySong = { ...SONG_A, path: '/library/undated', title: 'Undated', artist: 'Eee' }
+  const LIBRARY = [EIGHTIES_LATE, NINETIES, UNDATED, EIGHTIES_EARLY]
+
+  beforeEach(() => {
+    useSessionStore.setState({ mode: 'classic', phase: 'select' })
+    seed()
+    useLibraryStore.setState({ results: LIBRARY })
+    vi.mocked(window.api!.library.search).mockResolvedValue(LIBRARY)
+  })
+
+  function gridTitles() {
+    const grid = screen.getByTestId('song-selector-grid')
+    return ['Early Eighties', 'Late Eighties', 'Nineties', 'Undated'].filter((title) => within(grid).queryByText(title))
+  }
+
+  it('lists decades with counts and filters the grid to one, oldest first', async () => {
+    render(<SongSelector onSongPicked={vi.fn()} />)
+    const rail = await screen.findByTestId('jump-to-nav')
+
+    await userEvent.click(within(rail).getByRole('button', { name: 'Decades' }))
+
+    const eighties = within(rail).getByRole('button', { name: /1980s/ })
+    expect(eighties).toHaveTextContent('2')
+    expect(within(rail).getByRole('button', { name: /1990s/ })).toHaveTextContent('1')
+    expect(within(rail).getByRole('button', { name: /^\?/ })).toHaveTextContent('1')
+
+    await userEvent.click(eighties)
+
+    expect(gridTitles()).toEqual(['Early Eighties', 'Late Eighties'])
+    const grid = screen.getByTestId('song-selector-grid')
+    const text = grid.textContent ?? ''
+    expect(text.indexOf('Early Eighties')).toBeLessThan(text.indexOf('Late Eighties'))
+  })
+
+  it('clears the decade when switching back to A–Z', async () => {
+    render(<SongSelector onSongPicked={vi.fn()} />)
+    const rail = await screen.findByTestId('jump-to-nav')
+    await userEvent.click(within(rail).getByRole('button', { name: 'Decades' }))
+    await userEvent.click(within(rail).getByRole('button', { name: /1990s/ }))
+    expect(gridTitles()).toEqual(['Nineties'])
+
+    await userEvent.click(within(rail).getByRole('button', { name: 'A–Z' }))
+
+    expect(gridTitles()).toEqual(['Early Eighties', 'Late Eighties', 'Nineties', 'Undated'])
+    expect(within(rail).getByRole('button', { name: 'A–Z' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shuffles within the chosen decade', async () => {
+    render(<SongSelector onSongPicked={vi.fn()} />)
+    const rail = await screen.findByTestId('jump-to-nav')
+    await userEvent.click(within(rail).getByRole('button', { name: 'Decades' }))
+    await userEvent.click(within(rail).getByRole('button', { name: /1980s/ }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Random' }))
+
+    expect(gridTitles()).toEqual(['Early Eighties', 'Late Eighties'])
+  })
+
+  it('cycles the sort chip from Title to Year', async () => {
+    useLibraryStore.setState({ filters: { sort: 'title' } })
+    render(<SongSelector onSongPicked={vi.fn()} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sort: Title' }))
+    expect(window.api!.library.search).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'year' }))
+    await screen.findByRole('button', { name: 'Sort: Year' })
+  })
+
+  it('shows the release year in the preview panel', async () => {
+    useLibraryStore.setState({ results: [EIGHTIES_EARLY] })
+    vi.mocked(window.api!.library.search).mockResolvedValue([EIGHTIES_EARLY])
+    render(<SongSelector onSongPicked={vi.fn()} />)
+    const panel = await screen.findByTestId('song-preview-panel')
+    expect(within(panel).getByText('1983')).toBeInTheDocument()
+  })
+})

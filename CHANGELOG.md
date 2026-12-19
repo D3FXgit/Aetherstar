@@ -18,6 +18,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Party: a "New songs" button deals new songs to the same singers, once per round.
 - The second screen shows who sings next and the songs on offer during the party draw, the
   highlighted song while you browse the song list, and the current song in the jukebox.
+- Change the volume while singing: ↑/↓ for the music and →/← for the microphone level, with a
+  short on-screen readout.
+- A Sound section in the pause menu with the music, guide vocals, microphone level and
+  karaoke-effect switches.
+- A Feedback protection switch (Settings → Audio & Mics → Karaoke effect, and the pause menu).
+  Turn it off if loud singing makes the monitored voice cut out.
 
 ### Fixed
 

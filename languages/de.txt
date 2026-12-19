@@ -240,6 +240,9 @@ sing.pause.restart = Song neu starten
 sing.pause.quit = Zurück zur Songauswahl
 sing.pause.quitParty = Party beenden
 sing.pause.getReady = Mach dich bereit
+sing.levels.music = Musik {percent} %
+sing.levels.mic = Mikro {percent} %
+sing.levels.micOff = Mikro {percent} % (Mikros über die Boxen ist aus)
 
 # --- Singen > Der Song --------------------------------------------------------
 # gameplay

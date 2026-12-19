@@ -6,6 +6,8 @@ import { useSessionStore } from '../../session/sessionStore'
 import { usePauseStore } from './pauseStore'
 import { quitSong } from './quitSong'
 import { usePauseGamepadStart } from './usePauseGamepadStart'
+import { LevelReadout } from './LevelReadout'
+import { useSongLevelKeys } from './useSongLevelKeys'
 
 /**
  * The pause menu and its 3-2-1 resume lead-in, drawn over the song.
@@ -19,11 +21,12 @@ export function PauseLayer({ enabled = true }: { enabled?: boolean }) {
   const resumeCountdown = usePauseStore((state) => state.resumeCountdown)
 
   usePauseGamepadStart(() => usePauseStore.getState().toggle(), enabled)
+  useSongLevelKeys(enabled)
 
   if (!enabled) return null
   if (phase === 'menu') return <PauseMenu />
   if (phase === 'resuming' && resumeCountdown !== null) return <ResumeLeadIn seconds={resumeCountdown} />
-  return null
+  return <LevelReadout />
 }
 
 function PauseMenu() {

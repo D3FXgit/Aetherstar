@@ -282,6 +282,9 @@ sing.pause.restart = Restart song
 sing.pause.quit = Quit to song select
 sing.pause.quitParty = End the party
 sing.pause.getReady = Get ready
+sing.levels.music = Music {percent}%
+sing.levels.mic = Mic {percent}%
+sing.levels.micOff = Mic {percent}% (Hear the microphones is off)
 
 # --- Singing > The song screen ------------------------------------------------
 # gameplay

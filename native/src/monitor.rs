@@ -87,11 +87,27 @@ pub struct MonitorSettings {
     /// `f32` bits. There is no `AtomicF32`, and a `to_bits`/`from_bits` pair
     /// round-trips exactly for every non-NaN value we ever store.
     gain_bits: AtomicU32,
+    /// Whether the runaway guard may mute a pinned input. On by default; a
+    /// hot input (a mic preamp at full gain) can sit near full scale while
+    /// someone simply sings loudly, and the guard cannot tell that from a howl.
+    feedback_protection: AtomicBool,
 }
 
 impl MonitorSettings {
     pub fn new() -> Self {
-        Self { enabled: AtomicBool::new(false), gain_bits: AtomicU32::new(0f32.to_bits()) }
+        Self {
+            enabled: AtomicBool::new(false),
+            gain_bits: AtomicU32::new(0f32.to_bits()),
+            feedback_protection: AtomicBool::new(true),
+        }
+    }
+
+    pub fn set_feedback_protection(&self, on: bool) {
+        self.feedback_protection.store(on, Ordering::Relaxed);
+    }
+
+    pub fn feedback_protection(&self) -> bool {
+        self.feedback_protection.load(Ordering::Relaxed)
     }
 
     /// Off by default and silent by default: a karaoke app that amplifies the
@@ -230,6 +246,7 @@ pub struct MonitorProcessor {
     gate_attack: f32,
     gate_release: f32,
 
+    guard_enabled: bool,
     guard_muted: bool,
     guard_gain: f32,
     guard_hot_samples: u32,
@@ -255,6 +272,7 @@ impl MonitorProcessor {
             gate_attack: one_pole_coeff(GATE_ATTACK_SECS, rate),
             gate_release: one_pole_coeff(GATE_RELEASE_SECS, rate),
 
+            guard_enabled: true,
             guard_muted: false,
             guard_gain: 1.0,
             guard_hot_samples: 0,
@@ -274,6 +292,20 @@ impl MonitorProcessor {
         self.guard_muted
     }
 
+    /// Turns the runaway guard on or off. Turning it off also drops any mute in
+    /// progress, so a singer the guard was holding down is heard again at once.
+    /// Called once per output buffer from [`MonitorSettings`]; cheap and
+    /// allocation-free.
+    pub fn set_guard_enabled(&mut self, on: bool) {
+        if !on && self.guard_enabled {
+            self.guard_muted = false;
+            self.guard_gain = 1.0;
+            self.guard_hot_samples = 0;
+            self.guard_cool_samples = 0;
+        }
+        self.guard_enabled = on;
+    }
+
     /// One sample in, one monitored sample out. `gain` is re-read per sample
     /// by the caller from [`MonitorSettings`], so moving the slider takes
     /// effect on the next buffer rather than after the ring drains.
@@ -283,12 +315,14 @@ impl MonitorProcessor {
         self.envelope += (magnitude - self.envelope) * coeff;
 
         // --- runaway guard ---
-        if self.envelope >= GUARD_TRIGGER_LEVEL {
+        if !self.guard_enabled {
+            // Bypassed: nothing to count, and guard_gain stays at 1.0.
+        } else if self.envelope >= GUARD_TRIGGER_LEVEL {
             self.guard_hot_samples = self.guard_hot_samples.saturating_add(1);
         } else {
             self.guard_hot_samples = 0;
         }
-        if !self.guard_muted && self.guard_hot_samples >= self.guard_trigger_samples {
+        if self.guard_enabled && !self.guard_muted && self.guard_hot_samples >= self.guard_trigger_samples {
             self.guard_muted = true;
             self.guard_cool_samples = 0;
         }
@@ -561,6 +595,7 @@ impl MonitorReader {
 
         let step = drift_adjusted_step(self.base_step, self.consumer.slots() as f32, target as f32);
         let gain = self.settings.gain();
+        self.processor.set_guard_enabled(self.settings.feedback_protection());
 
         for frame in output.chunks_mut(channels) {
             let Some(raw) = self.next_input_sample(step) else {
@@ -1080,6 +1115,34 @@ mod tests {
         assert!(peak > 0.0, "the gate must not slam shut inside its hold window");
         // ...and it still reopens instantly for the next line.
         assert!(settle(&mut processor, 0.6, 0.5, 0.05) > 0.2);
+    }
+
+    #[test]
+    fn feedback_protection_defaults_on() {
+        let settings = MonitorSettings::new();
+        assert!(settings.feedback_protection());
+        settings.set_feedback_protection(false);
+        assert!(!settings.feedback_protection());
+    }
+
+    #[test]
+    fn guard_disabled_never_mutes_sustained_full_scale_input() {
+        let mut processor = MonitorProcessor::new(RATE);
+        processor.set_guard_enabled(false);
+        let peak = settle(&mut processor, 0.98, MONITOR_MAX_GAIN, 1.0);
+        assert!(!processor.is_guard_muted());
+        assert!(peak > 0.3, "loud singing must still be monitored, got {peak}");
+    }
+
+    #[test]
+    fn disabling_guard_releases_an_active_mute() {
+        let mut processor = MonitorProcessor::new(RATE);
+        settle(&mut processor, 0.98, MONITOR_MAX_GAIN, 1.0);
+        assert!(processor.is_guard_muted());
+        processor.set_guard_enabled(false);
+        assert!(!processor.is_guard_muted());
+        let peak = settle(&mut processor, 0.98, MONITOR_MAX_GAIN, 0.05);
+        assert!(peak > 0.3, "monitoring must come back at once, got {peak}");
     }
 
     /// The runaway guard. A mic pinned at full scale for a quarter of a second

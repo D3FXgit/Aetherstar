@@ -22,24 +22,24 @@ describe('readMicMonitorSettings / writeMicMonitorSettings', () => {
    * and a feedback risk in a room nobody has set up yet.
    */
   it('defaults to off when no file has ever been written', () => {
-    expect(readMicMonitorSettings(tempSettingsPath())).toEqual({ enabled: false, level: 0.5 })
+    expect(readMicMonitorSettings(tempSettingsPath())).toEqual({ enabled: false, level: 0.5, feedbackProtection: true })
     expect(DEFAULT_MIC_MONITOR_SETTINGS.enabled).toBe(false)
   })
 
   it('round-trips the switch and the level, so both survive a restart', () => {
     const settingsPath = tempSettingsPath()
     writeMicMonitorSettings(settingsPath, { enabled: true, level: 0.3 })
-    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: true, level: 0.3 })
+    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: true, level: 0.3, feedbackProtection: true })
 
     writeMicMonitorSettings(settingsPath, { enabled: false, level: 0.9 })
-    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: false, level: 0.9 })
+    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: false, level: 0.9, feedbackProtection: true })
   })
 
   it('falls back to off on a corrupt file rather than throwing at startup', () => {
     const settingsPath = tempSettingsPath()
     fs.writeFileSync(settingsPath, '{ not valid json')
     expect(() => readMicMonitorSettings(settingsPath)).not.toThrow()
-    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: false, level: 0.5 })
+    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: false, level: 0.5, feedbackProtection: true })
   })
 
   /**
@@ -80,19 +80,34 @@ describe('readMicMonitorSettings / writeMicMonitorSettings', () => {
   it('normalises on write and returns what it actually stored', () => {
     const settingsPath = tempSettingsPath()
     const stored = writeMicMonitorSettings(settingsPath, { enabled: 1, level: 5 })
-    expect(stored).toEqual({ enabled: false, level: 1 })
-    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: false, level: 1 })
+    expect(stored).toEqual({ enabled: false, level: 1, feedbackProtection: true })
+    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: false, level: 1, feedbackProtection: true })
   })
 })
 
 describe('normalizeMicMonitorSettings', () => {
   it('turns null/undefined/garbage into the safe default rather than throwing', () => {
-    expect(normalizeMicMonitorSettings(null)).toEqual({ enabled: false, level: 0.5 })
-    expect(normalizeMicMonitorSettings(undefined)).toEqual({ enabled: false, level: 0.5 })
-    expect(normalizeMicMonitorSettings('on')).toEqual({ enabled: false, level: 0.5 })
+    expect(normalizeMicMonitorSettings(null)).toEqual({ enabled: false, level: 0.5, feedbackProtection: true })
+    expect(normalizeMicMonitorSettings(undefined)).toEqual({ enabled: false, level: 0.5, feedbackProtection: true })
+    expect(normalizeMicMonitorSettings('on')).toEqual({ enabled: false, level: 0.5, feedbackProtection: true })
   })
 
   it('passes a well-formed setting through untouched', () => {
-    expect(normalizeMicMonitorSettings({ enabled: true, level: 0.42 })).toEqual({ enabled: true, level: 0.42 })
+    expect(normalizeMicMonitorSettings({ enabled: true, level: 0.42 })).toEqual({ enabled: true, level: 0.42, feedbackProtection: true })
+  })
+})
+
+describe('feedback protection', () => {
+  it('is on unless explicitly turned off, including for files written before it existed', () => {
+    expect(normalizeMicMonitorSettings({ enabled: true, level: 0.4 }).feedbackProtection).toBe(true)
+    expect(normalizeMicMonitorSettings({ feedbackProtection: 'no' }).feedbackProtection).toBe(true)
+    expect(normalizeMicMonitorSettings(null).feedbackProtection).toBe(true)
+    expect(normalizeMicMonitorSettings({ feedbackProtection: false }).feedbackProtection).toBe(false)
+  })
+
+  it('survives a restart when turned off', () => {
+    const settingsPath = tempSettingsPath()
+    writeMicMonitorSettings(settingsPath, { enabled: true, level: 0.3, feedbackProtection: false })
+    expect(readMicMonitorSettings(settingsPath)).toEqual({ enabled: true, level: 0.3, feedbackProtection: false })
   })
 })

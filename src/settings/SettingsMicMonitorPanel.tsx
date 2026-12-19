@@ -17,6 +17,8 @@ export function SettingsMicMonitorPanel() {
   const loaded = useMicMonitorStore((state) => state.loaded)
   const setEnabled = useMicMonitorStore((state) => state.setEnabled)
   const setLevel = useMicMonitorStore((state) => state.setLevel)
+  const feedbackProtection = useMicMonitorStore((state) => state.feedbackProtection)
+  const setFeedbackProtection = useMicMonitorStore((state) => state.setFeedbackProtection)
   const t = useT()
 
   useEffect(() => {
@@ -54,6 +56,19 @@ export function SettingsMicMonitorPanel() {
           // still worth seeing before switching it on.
           disabled={!loaded || !enabled}
           onChange={(next) => void setLevel(next)}
+        />
+      </SettingsRow>
+
+      <SettingsRow
+        label={t('settings.monitor.protection.label')}
+        description={t('settings.monitor.protection.description')}
+      >
+        <GlassToggle
+          label={t('settings.monitor.protection.label')}
+          data-testid="settings-mic-monitor-protection"
+          checked={feedbackProtection}
+          disabled={!loaded || !enabled}
+          onChange={(next) => void setFeedbackProtection(next)}
         />
       </SettingsRow>
     </SettingsPanel>

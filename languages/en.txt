@@ -87,6 +87,8 @@ settings.monitor.hear.description = Play the singers' voices through the speaker
 settings.monitor.level.label = Microphone level
 settings.monitor.level.description = If you hear whistling, turn this down or move the mic away from the speakers.
 settings.monitor.level.disabled = Turn on "Hear the microphones" to set how loud they are.
+settings.monitor.protection.label = Feedback protection
+settings.monitor.protection.description = Mutes a mic for a moment if it starts to howl. Turn off if your voice cuts out while singing loudly.
 
 # --- Settings > Song Folders -------------------------------------------------
 settings.library.title = Song folders

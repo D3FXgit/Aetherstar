@@ -15,7 +15,7 @@ import type {
  * and off, so nothing in the UI can imply monitoring is running when there is
  * no native layer behind it.
  */
-export const DEFAULT_MIC_MONITOR_SETTINGS: MicMonitorSettings = { enabled: false, level: 0.5 }
+export const DEFAULT_MIC_MONITOR_SETTINGS: MicMonitorSettings = { enabled: false, level: 0.5, feedbackProtection: true }
 
 function audioApi() {
   return window.api?.audio

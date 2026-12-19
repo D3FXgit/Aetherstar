@@ -2,16 +2,17 @@ import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
 import { useMicMonitorStore } from '../micMonitorStore'
 
 /** The main process's own default, mirrored in src/audio/api.ts. */
-const DEFAULTS = { enabled: false, level: 0.5 }
+const DEFAULTS = { enabled: false, level: 0.5, feedbackProtection: true }
 
 function stubApi(overrides: Partial<Record<'getMicMonitor' | 'setMicMonitor', unknown>> = {}) {
   const stored = { ...DEFAULTS }
   const api = {
     getMicMonitor: vi.fn(async () => ({ ...stored })),
     // Mirrors the main process: clamps, and answers with what it stored.
-    setMicMonitor: vi.fn(async (next: { enabled: boolean; level: number }) => {
+    setMicMonitor: vi.fn(async (next: { enabled: boolean; level: number; feedbackProtection?: boolean }) => {
       stored.enabled = next.enabled === true
       stored.level = Math.min(1, Math.max(0, next.level))
+      stored.feedbackProtection = next.feedbackProtection !== false
       return { ...stored }
     }),
     ...overrides,
@@ -54,8 +55,16 @@ describe('useMicMonitorStore', () => {
 
     await useMicMonitorStore.getState().setEnabled(true)
 
-    expect(api.setMicMonitor).toHaveBeenCalledWith({ enabled: true, level: 0.4 })
+    expect(api.setMicMonitor).toHaveBeenCalledWith({ enabled: true, level: 0.4, feedbackProtection: true })
     expect(useMicMonitorStore.getState().enabled).toBe(true)
+  })
+
+  it('setFeedbackProtection writes through to the main process, carrying the switch and level', async () => {
+    const { api } = stubApi()
+    await useMicMonitorStore.getState().load()
+    await useMicMonitorStore.getState().setFeedbackProtection(false)
+    expect(api.setMicMonitor).toHaveBeenLastCalledWith(expect.objectContaining({ feedbackProtection: false }))
+    expect(useMicMonitorStore.getState().feedbackProtection).toBe(false)
   })
 
   it('setLevel writes through to the main process, carrying the current switch', async () => {
@@ -64,7 +73,7 @@ describe('useMicMonitorStore', () => {
 
     await useMicMonitorStore.getState().setLevel(0.7)
 
-    expect(api.setMicMonitor).toHaveBeenCalledWith({ enabled: true, level: 0.7 })
+    expect(api.setMicMonitor).toHaveBeenCalledWith({ enabled: true, level: 0.7, feedbackProtection: true })
     expect(useMicMonitorStore.getState().level).toBe(0.7)
   })
 

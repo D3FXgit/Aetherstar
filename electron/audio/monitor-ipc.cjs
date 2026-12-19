@@ -18,6 +18,9 @@ const { readMicMonitorSettings, writeMicMonitorSettings } = require('./monitor-s
 function registerMicMonitorIpcHandlers(bridge, getSettingsPath) {
   function apply(settings) {
     bridge.setMicMonitoring(settings.enabled, settings.level)
+    // Optional on the bridge: an older native build without the switch keeps
+    // today's behaviour (protection on) rather than failing to start.
+    bridge.setMicFeedbackProtection?.(settings.feedbackProtection)
     return settings
   }
 

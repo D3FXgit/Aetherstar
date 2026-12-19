@@ -61,7 +61,7 @@ describe('registerMicMonitorIpcHandlers', () => {
   it('pushes "off" into the native bridge at startup when nothing has been persisted', () => {
     const { bridge, startupSettings } = setupWithMockedElectron()
     expect(bridge.getMicMonitoring()).toEqual({ enabled: false, level: 0.5 })
-    expect(startupSettings).toEqual({ enabled: false, level: 0.5 })
+    expect(startupSettings).toEqual({ enabled: false, level: 0.5, feedbackProtection: true })
   })
 
   /**
@@ -78,7 +78,7 @@ describe('registerMicMonitorIpcHandlers', () => {
     const { handlers, IPC_CHANNELS } = setupWithMockedElectron({
       initialFile: JSON.stringify({ enabled: true, level: 0.75 }),
     })
-    expect(handlers[IPC_CHANNELS.AUDIO_GET_MIC_MONITOR.channel]()).toEqual({ enabled: true, level: 0.75 })
+    expect(handlers[IPC_CHANNELS.AUDIO_GET_MIC_MONITOR.channel]()).toEqual({ enabled: true, level: 0.75, feedbackProtection: true })
   })
 
   it('AUDIO_SET_MIC_MONITOR persists the setting and applies it to the native bridge', () => {
@@ -86,9 +86,9 @@ describe('registerMicMonitorIpcHandlers', () => {
 
     const result = handlers[IPC_CHANNELS.AUDIO_SET_MIC_MONITOR.channel](null, { enabled: true, level: 0.4 })
 
-    expect(result).toEqual({ enabled: true, level: 0.4 })
+    expect(result).toEqual({ enabled: true, level: 0.4, feedbackProtection: true })
     expect(bridge.getMicMonitoring()).toEqual({ enabled: true, level: 0.4 })
-    expect(JSON.parse(fs.readFileSync(settingsPath, 'utf-8'))).toEqual({ enabled: true, level: 0.4 })
+    expect(JSON.parse(fs.readFileSync(settingsPath, 'utf-8'))).toEqual({ enabled: true, level: 0.4, feedbackProtection: true })
   })
 
   /**
@@ -101,7 +101,7 @@ describe('registerMicMonitorIpcHandlers', () => {
 
     const result = handlers[IPC_CHANNELS.AUDIO_SET_MIC_MONITOR.channel](null, { enabled: true, level: 9 })
 
-    expect(result).toEqual({ enabled: true, level: 1 })
+    expect(result).toEqual({ enabled: true, level: 1, feedbackProtection: true })
     expect(bridge.getMicMonitoring()).toEqual({ enabled: true, level: 1 })
   })
 
@@ -147,6 +147,17 @@ describe('registerMicMonitorIpcHandlers', () => {
     expect(handlers[IPC_CHANNELS.AUDIO_SET_MIC_MONITOR.channel](null, { enabled: true, level: 0.2 })).toEqual({
       enabled: true,
       level: 0.2,
+      feedbackProtection: true,
     })
+  })
+
+  it('applies feedback protection to the native bridge at startup and on every change', () => {
+    const { handlers, IPC_CHANNELS, bridge } = setupWithMockedElectron({
+      initialFile: JSON.stringify({ enabled: true, level: 0.5, feedbackProtection: false }),
+    })
+    expect(bridge.getMicFeedbackProtection()).toBe(false)
+
+    handlers[IPC_CHANNELS.AUDIO_SET_MIC_MONITOR.channel](null, { enabled: true, level: 0.5, feedbackProtection: true })
+    expect(bridge.getMicFeedbackProtection()).toBe(true)
   })
 })

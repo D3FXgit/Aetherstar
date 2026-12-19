@@ -13,6 +13,7 @@ function createFakeAudioBridge(initialDevices = []) {
   let devices = initialDevices
   // Matches the real addon's default: monitoring starts off and silent.
   let micMonitoring = { enabled: false, level: 0 }
+  let micFeedbackProtection = true
 
   const captureKey = (deviceId, channelIndex) => `${deviceId}:${channelIndex}`
 
@@ -36,9 +37,13 @@ function createFakeAudioBridge(initialDevices = []) {
     setMicMonitoring: (enabled, level) => {
       micMonitoring = { enabled, level }
     },
+    setMicFeedbackProtection: (enabled) => {
+      micFeedbackProtection = enabled
+    },
 
     // --- test-only helpers, not part of the real AudioBridge surface ---
     getMicMonitoring: () => micMonitoring,
+    getMicFeedbackProtection: () => micFeedbackProtection,
     // Re-enumeration is what actually happens when hardware is unplugged, so a
     // disconnect test has to change what listDevices() reports, not just fire
     // an event about it.

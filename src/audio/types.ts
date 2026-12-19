@@ -77,4 +77,9 @@ export interface MicMonitorSettings {
   enabled: boolean
   /** 0..1 as the slider reports it. The gain it maps to is capped well below unity in Rust. */
   level: number
+  /**
+   * Whether the runaway guard may briefly mute a mic pinned near full scale.
+   * On by default; turn off when a hot input makes loud singing cut out.
+   */
+  feedbackProtection: boolean
 }

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useMicMonitorStore } from '../../audio/micMonitorStore'
 import { isTextEntryElement } from '../../input/spatialNavigation'
 import { usePauseStore } from './pauseStore'
-import { LEVEL_KEY_STEP, nudgeSongMicLevel, nudgeSongMusic, useLevelReadoutStore } from './songLevels'
+import { LEVEL_KEY_STEP, nudgeSongMicLevel, nudgeSongMusic, songLevelKeysArmed, useLevelReadoutStore } from './songLevels'
 
 const MUSIC_KEYS: Record<string, number> = { ArrowUp: LEVEL_KEY_STEP, ArrowDown: -LEVEL_KEY_STEP }
 const MIC_KEYS: Record<string, number> = { ArrowRight: LEVEL_KEY_STEP, ArrowLeft: -LEVEL_KEY_STEP }
@@ -10,8 +10,9 @@ const MIC_KEYS: Record<string, number> = { ArrowRight: LEVEL_KEY_STEP, ArrowLeft
 /**
  * While a song is being sung: ↑/↓ change the music, →/← the microphone level.
  *
- * Only in the `running` phase -- in the pause menu and the 3-2-1 lead-in the
- * arrows move focus as they do everywhere else. Listens in the capture phase
+ * Only in the `running` phase of a song that is actually playing (see
+ * useArmSongLevelKeys) -- in the pause menu, the 3-2-1 lead-in, and the
+ * loading and error screens the arrows move focus as they do everywhere else. Listens in the capture phase
  * so spatial navigation (which also listens on window) never sees a handled
  * arrow. Held keys repeat, so holding ↓ fades the music out.
  */
@@ -24,7 +25,7 @@ export function useSongLevelKeys(enabled: boolean): void {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (usePauseStore.getState().phase !== 'running') return
+      if (usePauseStore.getState().phase !== 'running' || !songLevelKeysArmed()) return
       const target = event.target instanceof Element ? event.target : null
       if (isTextEntryElement(target)) return
 

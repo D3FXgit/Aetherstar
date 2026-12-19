@@ -1,6 +1,7 @@
 // Level changes made mid-song (arrow keys, the pause menu). Both go through
 // the same stores Settings uses, so a change here is the setting, not a
 // per-song override, and Settings shows it afterwards.
+import { useEffect } from 'react'
 import { create } from 'zustand'
 import { useMicMonitorStore } from '../../audio/micMonitorStore'
 import { useAppPreferencesStore } from '../../settings/appPreferencesStore'
@@ -51,3 +52,23 @@ export const useLevelReadoutStore = create<LevelReadoutState>((set) => ({
     }, LEVEL_READOUT_MS)
   },
 }))
+
+/**
+ * How many song stages are playing right now. The song screen also shows a
+ * loading spinner and "couldn't load this song" errors, where the arrows must
+ * keep moving focus; only a stage with a working clock arms the level keys.
+ */
+const useArmedStore = create<{ armed: number }>(() => ({ armed: 0 }))
+
+/** Arms the mid-song level keys while `active` (StageMedia: while its audio works). */
+export function useArmSongLevelKeys(active: boolean): void {
+  useEffect(() => {
+    if (!active) return
+    useArmedStore.setState((state) => ({ armed: state.armed + 1 }))
+    return () => useArmedStore.setState((state) => ({ armed: state.armed - 1 }))
+  }, [active])
+}
+
+export function songLevelKeysArmed(): boolean {
+  return useArmedStore.getState().armed > 0
+}

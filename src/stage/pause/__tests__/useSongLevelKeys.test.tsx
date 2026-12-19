@@ -5,13 +5,20 @@ import { DEFAULT_MIXER_VOLUMES, useAppPreferencesStore } from '../../../settings
 import { usePauseStore } from '../pauseStore'
 import { LevelReadout } from '../LevelReadout'
 import { PauseLayer } from '../PauseLayer'
-import { LEVEL_READOUT_MS, useLevelReadoutStore } from '../songLevels'
+import { LEVEL_READOUT_MS, useArmSongLevelKeys, useLevelReadoutStore } from '../songLevels'
 import { useSongLevelKeys } from '../useSongLevelKeys'
 
-function Harness({ enabled = true }: { enabled?: boolean }) {
+/** Stands in for StageMedia: a song is playing while this is mounted. */
+function PlayingSong() {
+  useArmSongLevelKeys(true)
+  return null
+}
+
+function Harness({ enabled = true, playing = true }: { enabled?: boolean; playing?: boolean }) {
   useSongLevelKeys(enabled)
   return (
     <>
+      {playing && <PlayingSong />}
       <input aria-label="name" />
       <LevelReadout />
     </>
@@ -117,6 +124,13 @@ describe('useSongLevelKeys', () => {
     expect(useAppPreferencesStore.getState().mixer.music).toBe(0.6)
   })
 
+  it('does nothing on the song screen while no song is playing (loading, or a load error)', () => {
+    render(<Harness playing={false} />)
+    press('ArrowUp')
+    expect(useAppPreferencesStore.getState().mixer.music).toBe(0.6)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('hides the readout after a moment', () => {
     vi.useFakeTimers()
     render(<Harness />)
@@ -129,7 +143,12 @@ describe('useSongLevelKeys', () => {
   })
 
   it('is live on the song screen through the pause layer', () => {
-    render(<PauseLayer enabled />)
+    render(
+      <>
+        <PlayingSong />
+        <PauseLayer enabled />
+      </>,
+    )
     press('ArrowUp')
     expect(useAppPreferencesStore.getState().mixer.music).toBe(0.7)
   })

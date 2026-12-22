@@ -36,6 +36,8 @@ export interface PartyRoundState {
   excludedThisRound: string[]
   /** Total songs sung by each player this session (playerId -> count). */
   sessionSingCounts: Record<string, number>
+  /** The round's single "New songs" redo has been spent. */
+  redoUsed: boolean
 }
 
 export type PartyRoundInitResult =
@@ -136,23 +138,28 @@ export function drawNextSongs(
   const declinedPaths = new Set(catalog.slice(Math.max(0, cursor - batchSize), cursor).map((s) => s.path))
   const reshuffled = shuffleArray(catalog, rng)
 
-  // Rotate or swap so that the top `batchSize` songs do not match the declined ones (if catalog has enough songs)
-  if (catalog.length >= batchSize * 2) {
-    const nonDeclined = reshuffled.filter((s) => !declinedPaths.has(s.path))
-    const matching = reshuffled.filter((s) => declinedPaths.has(s.path))
-    const freshCatalog = [...nonDeclined, ...matching]
-    return {
-      songs: freshCatalog.slice(0, batchSize),
-      nextCursor: batchSize,
-      nextCatalog: freshCatalog,
-    }
-  }
-
+  // Songs that were not just declined come first; a small library repeats only what it has to.
+  const freshCatalog = [
+    ...reshuffled.filter((s) => !declinedPaths.has(s.path)),
+    ...reshuffled.filter((s) => declinedPaths.has(s.path)),
+  ]
   return {
-    songs: reshuffled.slice(0, batchSize),
+    songs: freshCatalog.slice(0, batchSize),
     nextCursor: batchSize,
-    nextCatalog: reshuffled,
+    nextCatalog: freshCatalog,
   }
+}
+
+/** Whether the round's one redo is still there, and the library has anything else to offer. */
+export function canRedoSongs(state: PartyRoundState): boolean {
+  return !state.redoUsed && state.shuffledCatalog.length > state.offeredSongs.length
+}
+
+/** Deal new songs to the same singers. Once per round; afterwards returns `state` itself. */
+export function redoSongs(state: PartyRoundState, rng: Rng = Math.random): PartyRoundState {
+  if (!canRedoSongs(state)) return state
+  const { songs, nextCursor, nextCatalog } = drawNextSongs(state.shuffledCatalog, state.songCursor, 3, rng)
+  return { ...state, offeredSongs: songs, songCursor: nextCursor, shuffledCatalog: nextCatalog, redoUsed: true }
 }
 
 /**
@@ -190,6 +197,7 @@ export function initPartyRound(params: {
       assignedPlayerIds: initialSingers,
       excludedThisRound: [],
       sessionSingCounts: { ...sessionSingCounts },
+      redoUsed: false,
     },
   }
 }
@@ -275,24 +283,9 @@ export function executeOptOut(
  * Increments each participating player's sing count.
  */
 export function recordSongSung(
-  arg1?: readonly string[] | Record<string, number>,
-  arg2?: Record<string, number> | readonly string[]
+  playerIds: readonly string[],
+  counts: Record<string, number>,
 ): Record<string, number> {
-  let playerIds: readonly string[] = []
-  let counts: Record<string, number> = {}
-
-  if (Array.isArray(arg1)) {
-    playerIds = arg1
-    if (arg2 && typeof arg2 === 'object' && !Array.isArray(arg2)) {
-      counts = arg2 as Record<string, number>
-    }
-  } else if (arg1 && typeof arg1 === 'object') {
-    counts = arg1 as Record<string, number>
-    if (Array.isArray(arg2)) {
-      playerIds = arg2
-    }
-  }
-
   const next = { ...counts }
   for (const id of playerIds) {
     if (id) {

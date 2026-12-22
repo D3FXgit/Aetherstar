@@ -1,6 +1,4 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { render } from '@testing-library/react'
-import { SelectablePlayerBadge } from '../../session/SelectablePlayerBadge'
 import { useSceneStore } from '../../scenes/sceneStore'
 import { useSessionStore } from '../../session/sessionStore'
 import { usePlayersStore } from '../../players/store'
@@ -14,6 +12,8 @@ import {
   requestAudiencePublish,
   resetAudienceBroadcastForTests,
   setAudienceAssignSelection,
+  setAudienceBrowsedSong,
+  setAudienceOfferedSongs,
   setAudienceScoreSource,
 } from '../audienceBroadcast'
 import { useHitStore } from '../../game/state/useHitStore'
@@ -300,28 +300,7 @@ describe('audienceBroadcast -- one sender on the channel', () => {
 })
 
 describe('audienceBroadcast -- the line-up as it is being picked', () => {
-  it('lists the singers picked on the selection screen before "Start singing" commits them', () => {
-    useSceneStore.setState({ current: 'session-assign' })
-    useSessionStore.setState({ selectedSong: SONG })
-    render(
-      <div>
-        <SelectablePlayerBadge name="Alex" avatarUrl="" micNumber={1} size={120} onClick={() => {}} />
-        <SelectablePlayerBadge name="Sam" avatarUrl="" micNumber={2} size={120} onClick={() => {}} />
-      </div>,
-    )
-
-    uninstall = installAudienceHostBroadcast()
-
-    expect(lastSent()).toMatchObject({
-      view: 'lineup',
-      singers: [
-        { playerId: 'p1', name: 'Alex', micNumber: 1 },
-        { playerId: 'p2', name: 'Sam', micNumber: 2 },
-      ],
-    })
-  })
-
-  it('prefers an explicitly published selection over the screen mirror', () => {
+  it('lists the published picks, and nobody once the screen closes', () => {
     useSceneStore.setState({ current: 'session-assign' })
     uninstall = installAudienceHostBroadcast()
 
@@ -330,6 +309,46 @@ describe('audienceBroadcast -- the line-up as it is being picked', () => {
 
     setAudienceAssignSelection(null)
     expect(lastSent()).toMatchObject({ singers: [] })
+  })
+
+  it('prefers the live picks over a line-up committed before stepping back', () => {
+    useSceneStore.setState({ current: 'session-assign' })
+    useSessionStore.setState({ assignedPlayerIds: ['p1', 'p2'] })
+    setAudienceAssignSelection(['p2'])
+    expect(composeAudienceState().singers.map((singer) => singer.playerId)).toEqual(['p2'])
+  })
+
+  it('shows a renamed singer under the new name', () => {
+    useSceneStore.setState({ current: 'session-play' })
+    useSessionStore.setState({ assignedPlayerIds: ['p1'] })
+    expect(composeAudienceState().singers[0].name).toBe('Alex')
+    usePlayersStore.setState({ players: [{ ...PROFILES[0], name: 'Lex' }] })
+    expect(composeAudienceState().singers[0].name).toBe('Lex')
+  })
+
+  it('shows who sings, the songs on offer and the pick during the party draw, and only there', () => {
+    const other = { ...SONG, path: '/songs/other', title: 'Other' }
+    useSceneStore.setState({ current: 'session-party-draw' })
+    setAudienceAssignSelection(['p1'])
+    setAudienceOfferedSongs([SONG, other], other.path)
+    const state = composeAudienceState()
+    expect(state.view).toBe('lineup')
+    expect(state.singers.map((singer) => singer.name)).toEqual(['Alex'])
+    expect(state.offeredSongs.map((song) => song.title)).toEqual(['Glasswing', 'Other'])
+    expect(state.song?.title).toBe('Other')
+
+    useSceneStore.setState({ current: 'session-play' })
+    expect(composeAudienceState().offeredSongs).toEqual([])
+  })
+
+  it('shows the song highlighted in the song list, and the one the jukebox is playing', () => {
+    useSceneStore.setState({ current: 'session-select' })
+    setAudienceBrowsedSong(SONG)
+    expect(composeAudienceState()).toMatchObject({ view: 'browse', song: { title: 'Glasswing' } })
+    useSceneStore.setState({ current: 'jukebox' })
+    expect(composeAudienceState().view).toBe('idle')
+    useSessionStore.setState({ selectedSong: SONG })
+    expect(composeAudienceState()).toMatchObject({ view: 'nowPlaying', song: { title: 'Glasswing' } })
   })
 })
 

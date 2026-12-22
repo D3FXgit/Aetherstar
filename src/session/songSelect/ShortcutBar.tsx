@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { useT } from '../../i18n'
 import { useSfx } from '../../audio/useSfx'
 import { LibraryScanStatus } from '../../library/LibraryScanStatus'
-import type { LibrarySearchFilters, ScanProgress } from '../../library/types'
+import { useLibraryStore } from '../../library/useLibraryStore'
+import type { LibrarySearchFilters } from '../../library/types'
 import { SORT_LABEL_KEYS, SORT_ORDERS, nextInCycle } from './filters'
 import { SURFACE, TEXT, filterChipActiveStyle, filterChipStyle, u } from './layout'
 
@@ -12,7 +13,6 @@ interface ShortcutBarProps {
   languages: string[]
   jukebox: boolean
   isReindexing: boolean
-  scanProgress: Record<string, ScanProgress>
   indexedCount: number
   onSearch: (filters: LibrarySearchFilters) => void
   onShuffle: () => void
@@ -60,7 +60,6 @@ export function ShortcutBar({
   languages,
   jukebox,
   isReindexing,
-  scanProgress,
   indexedCount,
   onSearch,
   onShuffle,
@@ -68,6 +67,7 @@ export function ShortcutBar({
 }: ShortcutBarProps) {
   const t = useT()
   const playSfx = useSfx((state) => state.play)
+  const scanProgress = useLibraryStore((state) => state.scanProgress)
   const sort = filters.sort ?? 'artist'
 
   return (

@@ -46,11 +46,12 @@ const SINGERS: AudienceSinger[] = [
 const PLAYBACK: AudiencePlayback = { positionMs: 0, atEpochMs: Date.now(), paused: false }
 
 function renderView(
-  props: { clears?: AudienceNoteClear[]; playback?: AudiencePlayback | null; pitches?: AudienceSingerPitch[] } = {},
+  props: { clears?: AudienceNoteClear[]; playback?: AudiencePlayback | null; pitches?: AudienceSingerPitch[]; mode?: 'battle' } = {},
 ) {
   return render(
     <AudienceSingerView
       song={SONG}
+      mode={props.mode}
       singers={SINGERS}
       players={[{ playerId: 'p1', name: 'Alex', score: 1234, combo: 2, rank: 1 }]}
       lyrics={{ currentLineIndex: 0, activeSyllableIndex: 0 }}
@@ -89,6 +90,15 @@ afterEach(() => {
 const laneFor = (playerId: string) => screen.getByTestId(`audience-lane-${playerId}`)
 
 describe('AudienceSingerView -- the note lanes on the television', () => {
+  it('puts the lanes between the two singers\' words in Versus', async () => {
+    renderView({ mode: 'battle' })
+    const lanes = await screen.findByTestId('audience-lane-stack')
+    expect(screen.getByTestId('tug-of-war-bar')).toHaveTextContent('Alex')
+    const [p1, p2] = screen.getAllByTestId('lyric-box')
+    expect(p1.compareDocumentPosition(lanes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lanes.compareDocumentPosition(p2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('draws one real lane per microphone, in mic order, labelled by number', async () => {
     renderView()
     await waitFor(() => expect(screen.getByTestId('audience-lane-stack')).toBeInTheDocument())

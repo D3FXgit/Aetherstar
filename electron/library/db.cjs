@@ -69,7 +69,7 @@ CREATE TRIGGER IF NOT EXISTS songs_ad AFTER DELETE ON songs BEGIN
   INSERT INTO songs_fts(songs_fts, rowid, path, artist, title, edition) VALUES ('delete', old.rowid, old.path, old.artist, old.title, old.edition);
 END;
 
-CREATE TRIGGER IF NOT EXISTS songs_au AFTER UPDATE ON songs BEGIN
+CREATE TRIGGER IF NOT EXISTS songs_au AFTER UPDATE OF path, artist, title, edition ON songs BEGIN
   INSERT INTO songs_fts(songs_fts, rowid, path, artist, title, edition) VALUES ('delete', old.rowid, old.path, old.artist, old.title, old.edition);
   INSERT INTO songs_fts(rowid, path, artist, title, edition) VALUES (new.rowid, new.path, new.artist, new.title, new.edition);
 END;
@@ -111,6 +111,9 @@ function openDb(dbPath) {
     // fsyncs the WAL on every commit, which is what made a large scan crawl.
     db.pragma('synchronous = NORMAL')
   }
+  // Older libraries re-indexed a song's text on every update, thumbnails and loudness included.
+  const updateTrigger = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'songs_au'").get()
+  if (updateTrigger && !updateTrigger.sql.includes('UPDATE OF')) db.exec('DROP TRIGGER IF EXISTS songs_au')
   db.exec(SCHEMA_SQL)
   addColumnIfMissing(db, 'songs', 'bpm', 'INTEGER NOT NULL DEFAULT 0')
   addColumnIfMissing(db, 'songs', 'gap', 'INTEGER NOT NULL DEFAULT 0')
@@ -125,6 +128,8 @@ function openDb(dbPath) {
   // scan backfills these.
   addColumnIfMissing(db, 'songs', 'loudness_lufs', 'REAL')
   addColumnIfMissing(db, 'songs', 'true_peak_dbtp', 'REAL')
+  // The content_hash a measurement failed for, so it is not tried again on every scan until the song changes.
+  addColumnIfMissing(db, 'songs', 'loudness_failed_hash', 'TEXT')
   // #PREVIEWSTART, in seconds; null when the chart has none (the preview then
   // picks its own start).
   addColumnIfMissing(db, 'songs', 'preview_start_sec', 'REAL')
@@ -248,7 +253,7 @@ function updateChartMeta(db, songPath, { previewStartSec, year = null }) {
 // process backfills them after the scan completes (see startLibraryScan).
 function listSongsMissingThumbnail(db, rootPath) {
   return db
-    .prepare('SELECT path, cover_path FROM songs WHERE root_path = ? AND cover_path IS NOT NULL AND thumbnail_path IS NULL')
+    .prepare('SELECT path, cover_path FROM songs WHERE root_path = ? AND cover_path IS NOT NULL AND thumbnail_path IS NULL ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE')
     .all(rootPath)
 }
 
@@ -285,10 +290,15 @@ function listSongsMissingLoudness(db, rootPath) {
          FROM songs
         WHERE root_path = ?
           AND loudness_lufs IS NULL
+          AND loudness_failed_hash IS NOT content_hash
           AND (mp3_path IS NOT NULL OR instrumental_path IS NOT NULL)
         ORDER BY added_at ASC`,
     )
     .all(rootPath)
+}
+
+function markLoudnessFailed(db, songPath) {
+  cachedStatement(db, 'UPDATE songs SET loudness_failed_hash = content_hash WHERE path = ?').run(songPath)
 }
 
 function updateLoudness(db, songPath, { integratedLufs, truePeakDbtp }) {
@@ -569,6 +579,7 @@ module.exports = {
   pathOrDescendantsClause,
   listSongsMissingLoudness,
   updateLoudness,
+  markLoudnessFailed,
   updateChartMeta,
   SONG_META_VERSION,
   sanitizeLoudnessMeasurement,

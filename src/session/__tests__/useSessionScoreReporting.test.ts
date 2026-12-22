@@ -36,6 +36,17 @@ describe('useSessionScoreReporting', () => {
     delete window.api
   })
 
+  it('does not re-render the stage for a judged note', () => {
+    let renders = 0
+    renderHook(() => {
+      renders++
+      return useSessionScoreReporting(LINES)
+    })
+    const before = renders
+    act(() => hit('p1', 'note-0', 'epic'))
+    expect(renders).toBe(before)
+  })
+
   it('accumulates epic/good/awful tallies from real HitEvents', () => {
     const { result } = renderHook(() => useSessionScoreReporting(LINES))
 
@@ -45,9 +56,9 @@ describe('useSessionScoreReporting', () => {
       hit('p1', 'note-2', 'awful')
     })
 
-    expect(result.current.p1.epicCount).toBe(1)
-    expect(result.current.p1.goodCount).toBe(1)
-    expect(result.current.p1.awfulCount).toBe(1)
+    expect(result.current().p1.epicCount).toBe(1)
+    expect(result.current().p1.goodCount).toBe(1)
+    expect(result.current().p1.awfulCount).toBe(1)
   })
 
   it('tracks the best-scoring line by average tier weight', () => {
@@ -60,7 +71,7 @@ describe('useSessionScoreReporting', () => {
       hit('p1', 'note-2', 'awful')
     })
 
-    expect(result.current.p1.bestLine).toBe('Hello')
+    expect(result.current().p1.bestLine).toBe('Hello')
   })
 
   it('tallies each player independently when multiple players sing the same song at once', () => {
@@ -73,8 +84,8 @@ describe('useSessionScoreReporting', () => {
       hit('p2', 'note-2', 'good')
     })
 
-    expect(result.current.p1).toEqual({ epicCount: 2, goodCount: 0, awfulCount: 0, bestLine: 'Hello' })
-    expect(result.current.p2).toEqual({ epicCount: 0, goodCount: 1, awfulCount: 1, bestLine: 'world' })
+    expect(result.current().p1).toEqual({ epicCount: 2, goodCount: 0, awfulCount: 0, bestLine: 'Hello' })
+    expect(result.current().p2).toEqual({ epicCount: 0, goodCount: 1, awfulCount: 1, bestLine: 'world' })
   })
 
   it('reports real (not mock) score state to the audience window via useReportScoreState', () => {
@@ -102,9 +113,9 @@ describe('useSessionScoreReporting', () => {
       ])
     })
 
-    expect(result.current.p1.epicCount).toBe(MAX_RETAINED_HITS + 150)
-    expect(result.current.p1.goodCount).toBe(1)
-    expect(result.current.p1.awfulCount).toBe(1)
+    expect(result.current().p1.epicCount).toBe(MAX_RETAINED_HITS + 150)
+    expect(result.current().p1.goodCount).toBe(1)
+    expect(result.current().p1.awfulCount).toBe(1)
   })
 
   it('starts counting over after the hit store is reset', () => {
@@ -117,7 +128,7 @@ describe('useSessionScoreReporting', () => {
       hit('p1', 'note-2', 'good')
     })
 
-    expect(result.current.p1).toMatchObject({ epicCount: 2, goodCount: 1 })
+    expect(result.current().p1).toMatchObject({ epicCount: 2, goodCount: 1 })
   })
 
   // Review finding: note ids are numbered within each LANE's lines, so in a
@@ -138,8 +149,8 @@ describe('useSessionScoreReporting', () => {
       hit('alex', 'note-1', 'epic')
     })
 
-    expect(result.current.sam.bestLine).toBe('two')
-    expect(result.current.alex.bestLine).toBe('three')
+    expect(result.current().sam.bestLine).toBe('two')
+    expect(result.current().alex.bestLine).toBe('three')
   })
 
   it('shows no best line for a singer who hit nothing', () => {
@@ -150,7 +161,7 @@ describe('useSessionScoreReporting', () => {
       hit('p1', 'note-2', 'awful')
     })
 
-    expect(result.current.p1).toEqual({ epicCount: 0, goodCount: 0, awfulCount: 2, bestLine: null })
+    expect(result.current().p1).toEqual({ epicCount: 0, goodCount: 0, awfulCount: 2, bestLine: null })
   })
 
   it('keeps the word breaks a line spells out in leading and trailing syllable spaces', () => {
@@ -164,7 +175,7 @@ describe('useSessionScoreReporting', () => {
       hit('p1', 'note-5', 'good')
     })
 
-    expect(result.current.p1.bestLine).toBe('Wake up, the night fading')
+    expect(result.current().p1.bestLine).toBe('Wake up, the night fading')
   })
 
   // The demo song is written a word per note, with no spaces in any syllable:
@@ -178,7 +189,7 @@ describe('useSessionScoreReporting', () => {
       hit('p1', 'note-1', 'good')
     })
 
-    expect(result.current.p1.bestLine).toBe('Wake up, the night is fading slow')
+    expect(result.current().p1.bestLine).toBe('Wake up, the night is fading slow')
   })
 })
 

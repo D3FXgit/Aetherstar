@@ -41,30 +41,37 @@ function duetPartColor(partColors: readonly string[] | undefined, lane: number):
 
 /**
  * The lyric box, driven by a clock rather than by the stage store: one box for
- * an ordinary song; for a duet two compact boxes (P2 over P1), each in its
+ * an ordinary song; for a duet or Versus two compact boxes (P1 over P2), each in its
  * singer's colour and on its own part's cursor. The same component on the host
  * (duets) and the audience window (everything). Each part's first line is up
  * from the start, so nobody's opening words arrive cold.
  *
  * `partColors` are the singers' colours in lane order (lane 0 sings P1, lane 1
  * P2). An ordinary song takes the colour only when one person is singing it.
+ *
+ * `part` draws only that singer's box, for a screen that puts the note lanes
+ * between the two.
  */
 export function ClockLyrics({
   lines,
   beatPosition,
   partColors,
+  versus = false,
+  part,
 }: {
   lines: SongLine[]
   beatPosition: MotionValue<number>
   partColors?: readonly string[]
+  versus?: boolean
+  part?: 'p1' | 'p2'
 }) {
-  const tracks = useMemo(() => lyricTracks(lines), [lines])
+  const tracks = useMemo(() => lyricTracks(lines, versus), [lines, versus])
   const duet = tracks.length > 1
   const soloColor = partColors?.length === 1 && isUsableLyricColor(partColors[0]) ? partColors[0] : undefined
 
   return (
     <div data-testid="clock-lyrics" data-duet={duet ? 'true' : 'false'} className="flex w-full flex-col gap-2">
-      {tracks.map((track) => (
+      {tracks.filter((track) => !part || track.part === part).map((track) => (
         <ClockLyricTrack
           key={track.part}
           lines={track.lines}

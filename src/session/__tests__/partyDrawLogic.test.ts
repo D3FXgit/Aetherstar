@@ -121,6 +121,12 @@ describe('partyDrawLogic', () => {
       expect(fourthPaths.has('/songs/song-9.txt')).toBe(false)
     })
 
+    it('offers what was not just declined first, even in a small library', () => {
+      const small = catalog.slice(0, 4)
+      const next = drawNextSongs(small, 3, 3)
+      expect(next.songs[0].path).toBe('/songs/song-4.txt')
+    })
+
     it('handles small catalogs (< 3 songs) without crashing', () => {
       const smallCatalog = [makeSong('1'), makeSong('2')]
       const result = drawNextSongs(smallCatalog, 0, 3)

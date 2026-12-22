@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent } from '@testing-library/react'
 import { createRef } from 'react'
 import { Stage, type StageControl } from '../Stage'
 import { useStageStore } from '../stageStore'
+import { useLaneColorsStore } from '../../multiplayer/laneColors'
 import type { SongChart } from '../../contracts/types'
 
 const chart: SongChart = {
@@ -105,7 +106,17 @@ describe('Stage', () => {
     expect(position).toBe(12.5)
   })
 
-  it('draws a duet as two compact lyric boxes, P2 above P1, in their mic colours', () => {
+  it('puts the lanes between the two singers\' words in Versus', () => {
+    useLaneColorsStore.setState({ colors: ['#00dddd', '#ff8080'], versus: true })
+    render(<Stage chart={chart} sourceDir="/abs/fixtures/sample-song" overlay={() => <div />} />)
+    const boxes = screen.getAllByTestId('lyric-box')
+    expect(boxes.map((box) => box.dataset.part)).toEqual(['p1', 'p2'])
+    expect(boxes[0].closest('.row-start-2')).not.toBeNull()
+    expect(boxes[1].closest('.row-start-4')).not.toBeNull()
+    act(() => useLaneColorsStore.setState({ colors: [], versus: false }))
+  })
+
+  it('draws a duet as two compact lyric boxes, P1 above P2, in their mic colours', () => {
     const duet: SongChart = {
       ...chart,
       lines: [
@@ -116,10 +127,10 @@ describe('Stage', () => {
     render(<Stage chart={duet} sourceDir="/abs/fixtures/sample-song" />)
 
     const boxes = screen.getAllByTestId('lyric-box')
-    expect(boxes.map((box) => box.dataset.part)).toEqual(['p2', 'p1'])
+    expect(boxes.map((box) => box.dataset.part)).toEqual(['p1', 'p2'])
     expect(boxes.every((box) => box.dataset.compact === 'true')).toBe(true)
-    expect(boxes[0]).toHaveTextContent('Two')
-    expect(boxes[1]).toHaveTextContent('One')
+    expect(boxes[0]).toHaveTextContent('One')
+    expect(boxes[1]).toHaveTextContent('Two')
   })
 
   it('renders the song info card from the chart meta (title + artist · BPM · time, top-left)', () => {

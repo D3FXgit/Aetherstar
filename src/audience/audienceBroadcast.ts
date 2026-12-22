@@ -35,7 +35,6 @@ import {
   type AudienceState,
   type AudienceView,
 } from './types'
-import { watchAssignSelection, type MirroredPick } from './assignSelectionMirror'
 import { readStageClock, watchStageClock } from './stageClockMirror'
 
 /** Any store exposing Zustand's standard getState()/subscribe() over score-shaped state. */
@@ -72,8 +71,9 @@ const CLEARS_KEYFRAME_MS = 1000
  * for four seconds before the song appears would read as a fault.
  * `session-leaderboard` stays on the celebration, because the leaderboard is
  * opened *from* results and the room has not stopped looking at who won.
- * Everything unlisted (Home, the song list, Settings, the library, every lab
- * route) is the idle attract screen: the main screen without the buttons.
+ * The song list and the jukebox show their song when they have one (see
+ * composeAudienceState). Everything unlisted (Home, Settings, the library, every
+ * lab route) is the idle attract screen: the main screen without the buttons.
  */
 const VIEW_BY_SCENE: Partial<Record<SceneName, AudienceView>> = {
   'session-assign': 'lineup',
@@ -113,8 +113,11 @@ let scoreSource: ScoreReadableStore | null = null
 let scoreUnsubscribe: (() => void) | null = null
 /** An explicit, in-progress line-up published by the selection screen, when there is one. */
 let publishedSelection: string[] | null = null
-/** The same thing recovered from the screen itself -- see ./assignSelectionMirror.ts. */
-let mirroredSelection: MirroredPick[] = []
+/** The songs on the party draw's table, already in wire form, and which of them is picked. */
+let offeredSongs: AudienceSong[] = []
+let pickedOffer: AudienceSong | null = null
+/** The song highlighted in the song list. */
+let browsedSong: LibrarySong | null = null
 
 function send(state: AudienceState): void {
   window.api?.audience?.reportScoreState(state)
@@ -135,14 +138,13 @@ function singerFromPlayerId(playerId: string, micNumber: number): AudienceSinger
   }
 }
 
-let cachedAssignedKey = ""
+let cachedFrom: unknown[] = []
 let cachedSingers: AudienceSinger[] = []
 
 function singersFromAssignment(assignedPlayerIds: string[]): AudienceSinger[] {
-  const key = assignedPlayerIds.join("|")
-  if (key === cachedAssignedKey && cachedSingers.length > 0) {
-    return cachedSingers
-  }
+  // Everything the result is built from; each store replaces its array on a change.
+  const from = [assignedPlayerIds, usePlayersStore.getState().players, useMicSlotStore.getState().slots]
+  if (from.every((source, index) => source === cachedFrom[index])) return cachedSingers
   const mics = claimable()
   const result = assignedPlayerIds
     .map((playerId) => {
@@ -150,23 +152,9 @@ function singersFromAssignment(assignedPlayerIds: string[]): AudienceSinger[] {
       return micNumber === null ? null : singerFromPlayerId(playerId, micNumber)
     })
     .filter((singer): singer is AudienceSinger => singer !== null)
-  cachedAssignedKey = key
+  cachedFrom = from
   cachedSingers = result
   return result
-}
-
-/** The line-up as it is being built, before "Start singing" commits it. */
-function singersFromMirror(picks: MirroredPick[]): AudienceSinger[] {
-  const profiles = usePlayersStore.getState().players
-  return picks.map((pick) => {
-    const profile = profiles.find((player) => player.name === pick.name)
-    return {
-      playerId: profile?.id ?? null,
-      name: pick.name,
-      micNumber: pick.micNumber,
-      avatarUrl: profile?.avatarUrl ?? '',
-    }
-  })
 }
 
 /**
@@ -232,15 +220,16 @@ export function composeAudienceState(): AudienceState {
   const scene = useSceneStore.getState().current
   const session = useSessionStore.getState()
   const score = scoreSource?.getState() ?? EMPTY_SCORE
-  const view = VIEW_BY_SCENE[scene] ?? 'idle'
+  const onPartyDraw = scene === 'session-party-draw'
+  const browsing = scene === 'session-select' && browsedSong !== null
+  const jukeboxPlaying = scene === 'jukebox' && session.selectedSong !== null
+  const view = browsing ? 'browse' : jukeboxPlaying ? 'nowPlaying' : (VIEW_BY_SCENE[scene] ?? 'idle')
 
-  // The line-up screen is the one place the committed assignment is still
-  // empty, so it prefers whatever describes the *current* picks: the explicit
-  // publication if a caller made one, otherwise the screen's own mirror.
-  const liveSelection =
-    publishedSelection !== null ? singersFromAssignment(publishedSelection) : singersFromMirror(mirroredSelection)
-  const committed = singersFromAssignment(session.assignedPlayerIds)
-  const singers = view === 'lineup' && committed.length === 0 ? liveSelection : committed
+  // While a line-up is being built, the screen's own picks win over the
+  // committed ones, which are stale after stepping back from the countdown.
+  const singers = singersFromAssignment(
+    view === 'lineup' && publishedSelection !== null ? publishedSelection : session.assignedPlayerIds,
+  )
 
   const byPlayerId = new Map(singers.map((singer) => [singer.playerId, singer]))
   const results = (session.lastResult ?? [])
@@ -260,7 +249,8 @@ export function composeAudienceState(): AudienceState {
     // so the audience is always told 0 and never shows one.
     combo: 0,
     rank: score.rank,
-    song: toAudienceSong(session.selectedSong),
+    song: onPartyDraw ? pickedOffer : toAudienceSong(browsing ? browsedSong : session.selectedSong),
+    offeredSongs: onPartyDraw ? offeredSongs : [],
     singers,
     results: view === 'results' ? results : [],
     lyrics:
@@ -442,17 +432,25 @@ export function setAudienceScoreSource(store: ScoreReadableStore): () => void {
 }
 
 /**
- * The intended seam for the Player Selection screen's in-progress picks.
- *
- * Nothing calls it yet -- `SessionAssign` keeps that selection in local state
- * and belongs to another module -- so ./assignSelectionMirror.ts recovers the
- * same information from the screen's own published attributes. Calling this
- * with the screen's `selectedIds` takes precedence over that mirror and is the
- * one-line replacement for it; `null` hands the job back.
+ * The in-progress picks of the player selection and party draw screens, in mic
+ * order. `null` when the screen closes: the committed line-up takes over.
  */
 export function setAudienceAssignSelection(playerIds: string[] | null): void {
   publishedSelection = playerIds
   publishAudienceState()
+}
+
+/** The songs the party draw is offering, and the path of the picked one. */
+export function setAudienceOfferedSongs(songs: LibrarySong[], pickedPath: string | null): void {
+  offeredSongs = songs.map((song) => toAudienceSong(song)!)
+  pickedOffer = offeredSongs.find((song) => song.path === pickedPath) ?? null
+  requestAudiencePublish()
+}
+
+/** The song highlighted in the song list, or null when the list closes. */
+export function setAudienceBrowsedSong(song: LibrarySong | null): void {
+  browsedSong = song
+  requestAudiencePublish()
 }
 
 // --- Installation -----------------------------------------------------------
@@ -496,28 +494,7 @@ export function installAudienceHostBroadcast(): () => void {
     )
   }
 
-  // The selection mirror only runs while the host is actually on the selection
-  // screen -- it is a DOM poll, and there is nothing for it to read anywhere
-  // else.
-  let stopMirror: (() => void) | null = null
-  const syncMirror = () => {
-    const onLineup = VIEW_BY_SCENE[useSceneStore.getState().current] === 'lineup'
-    if (onLineup && !stopMirror) {
-      stopMirror = watchAssignSelection((picks) => {
-        mirroredSelection = picks
-        requestAudiencePublish()
-      })
-    } else if (!onLineup && stopMirror) {
-      stopMirror()
-      stopMirror = null
-      mirroredSelection = []
-    }
-  }
-  unsubscribes.push(useSceneStore.subscribe(syncMirror))
-  syncMirror()
-
-  // The song clock, on the same terms and for the same reason (see
-  // ./stageClockMirror.ts): it is the one thing the audience needs that the
+  // The song clock (see ./stageClockMirror.ts): it is the one thing the audience needs that the
   // host deliberately keeps out of every store, it is only readable while a
   // song is on screen, and it is what turns the audience's note lanes and
   // backdrop video from a slideshow into playback.
@@ -543,11 +520,8 @@ export function installAudienceHostBroadcast(): () => void {
     for (const unsubscribe of unsubscribes) unsubscribe()
     cancelScheduledPublish()
     audienceWindowPresent = true
-    stopMirror?.()
-    stopMirror = null
     stopClock?.()
     stopClock = null
-    mirroredSelection = []
     publishedSelection = null
     installed = false
   }
@@ -559,8 +533,10 @@ export function resetAudienceBroadcastForTests(): void {
   scoreUnsubscribe = null
   scoreSource = null
   publishedSelection = null
-  mirroredSelection = []
-  cachedAssignedKey = ""
+  offeredSongs = []
+  pickedOffer = null
+  browsedSong = null
+  cachedFrom = []
   cachedSingers = []
   cancelScheduledPublish()
   lastPublishAt = Number.NEGATIVE_INFINITY

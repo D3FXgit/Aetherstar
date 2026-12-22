@@ -7,7 +7,7 @@ const scanner = require('./library/scanner.cjs')
 // Thumbnails are made here, in the main process -- nativeImage isn't reliably
 // available inside the worker_threads context runScan() executes in (see
 // startLibraryScan / backfillMissingThumbnails).
-const { runThumbnailBackfill, encodeThumbnail } = require('./library/thumbnail-backfill.cjs')
+const { runThumbnailBackfill, createThumbnail } = require('./library/thumbnail-backfill.cjs')
 const mediaProtocol = require('./library/media-protocol.cjs')
 const stageProtocol = require('./protocols.cjs')
 const { registerPrivilegedSchemes } = require('./privileged-schemes.cjs')
@@ -909,7 +909,7 @@ async function backfillMissingThumbnails(rootPath, thumbnailsDir) {
     await runThumbnailBackfill({
       pending,
       thumbnailsDir,
-      encode: (coverPath) => encodeThumbnail(nativeImage, coverPath),
+      encode: (coverPath) => createThumbnail(nativeImage, coverPath),
       commit: (entries) => {
         if (db) libraryDb.updateThumbnailPaths(db, entries)
       },

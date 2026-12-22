@@ -2,7 +2,7 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { runScan, runLoudnessPass } = require('../scan-worker.cjs')
+const { runScan, runLoudnessPass, throttleProgress } = require('../scan-worker.cjs')
 const { openDb, addRoot, search, getSong, listScanErrors, updateLoudness } = require('../db.cjs')
 
 const CHART_TEXT = (artist, title) =>
@@ -530,8 +530,11 @@ describe('runLoudnessPass', () => {
     writeSongFolder(path.join(root, 'A'), { artist: 'A', title: 'Song' })
     await runScan({ rootPath: root, db })
     // A second scan skips the song entirely -- nothing about it has changed.
-    const second = await runScan({ rootPath: root, db })
+    const progress = []
+    const second = await runScan({ rootPath: root, db, onProgress: (p) => progress.push(p) })
     expect(second.songsParsed).toBe(0)
+    // The readout still counts it, or a refresh sits at "0 / 1".
+    expect(progress.at(-1)).toMatchObject({ songsFound: 1, songsParsed: 1, done: true })
 
     const measure = vi.fn().mockResolvedValue({ integratedLufs: -9, truePeakDbtp: -1 })
     await runLoudnessPass({ rootPath: root, db, measure, ffmpegAvailable: available })
@@ -671,6 +674,44 @@ describe('runScan — loudness phase', () => {
     expect(result.loudness).toEqual({ measured: 1, skipped: 0 })
   })
 
+  it('says the songs are indexed before it measures any loudness', async () => {
+    writeSongFolder(path.join(root, 'A'), { artist: 'A', title: 'Song' })
+    const events = []
+    await runScan({
+      rootPath: root,
+      db,
+      analyseLoudness: true,
+      onProgress: (p) => p.indexed && events.push('indexed'),
+      loudnessOptions: {
+        measure: async () => {
+          events.push('measure')
+          return null
+        },
+        ffmpegAvailable: () => Promise.resolve(true),
+      },
+    })
+    expect(events).toEqual(['indexed', 'measure'])
+  })
+
+  it('does not retry a song it could not measure until the song changes', async () => {
+    writeSongFolder(path.join(root, 'A'), { artist: 'A', title: 'Song' })
+    const measure = vi.fn(async () => null)
+    const scan = () =>
+      runScan({
+        rootPath: root,
+        db,
+        analyseLoudness: true,
+        loudnessOptions: { measure, ffmpegAvailable: () => Promise.resolve(true) },
+      })
+    await scan()
+    await scan()
+    expect(measure).toHaveBeenCalledTimes(1)
+
+    fs.writeFileSync(path.join(root, 'A', 'extra.jpg'), 'x')
+    await scan()
+    expect(measure).toHaveBeenCalledTimes(2)
+  })
+
   it('reports done only once the loudness phase has finished too', async () => {
     writeSongFolder(path.join(root, 'A'), { artist: 'A', title: 'Song' })
     const seen = []
@@ -717,5 +758,23 @@ describe('computeFolderSignature format', () => {
     } finally {
       fs.rmSync(folder, { recursive: true, force: true })
     }
+  })
+})
+
+describe('scan progress', () => {
+  it('throttles messages but always sends a new phase and the end', () => {
+    let at = 0
+    const sent = []
+    const report = throttleProgress((progress) => sent.push(progress), 100, () => at)
+    const step = (time, progress) => {
+      at = time
+      report(progress)
+    }
+    step(0, { n: 1 })
+    step(50, { n: 2 })
+    step(120, { n: 3 })
+    step(130, { n: 4, phase: 'loudness' })
+    step(140, { n: 5, phase: 'loudness', done: true })
+    expect(sent.map((progress) => progress.n)).toEqual([1, 3, 4, 5])
   })
 })

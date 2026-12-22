@@ -2,9 +2,27 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { runThumbnailBackfill, thumbnailPathFor } = require('../thumbnail-backfill.cjs')
+const { runThumbnailBackfill, createThumbnail, thumbnailPathFor } = require('../thumbnail-backfill.cjs')
 
 const songs = (n) => Array.from({ length: n }, (_, i) => ({ path: `/lib/song-${i}`, cover_path: `/lib/song-${i}/cover.jpg` }))
+
+describe('createThumbnail', () => {
+  const image = (name, width) => ({
+    getSize: () => ({ width, height: 240 }),
+    isEmpty: () => false,
+    resize: () => image(name, 240),
+    toJPEG: () => name,
+  })
+  const createFromPath = () => image('sync', 1000)
+
+  it('uses the operating system, and falls back for tall covers, unreadable files and Linux', async () => {
+    const os = (result) => ({ createFromPath, createThumbnailFromPath: () => result })
+    expect(await createThumbnail(os(Promise.resolve(image('os', 240))), 'c.jpg')).toBe('os')
+    expect(await createThumbnail(os(Promise.resolve(image('os', 112))), 'c.jpg')).toBe('sync')
+    expect(await createThumbnail(os(Promise.reject(new Error('no'))), 'c.jpg')).toBe('sync')
+    expect(await createThumbnail({ createFromPath }, 'c.jpg')).toBe('sync')
+  })
+})
 
 describe('runThumbnailBackfill', () => {
   let thumbnailsDir

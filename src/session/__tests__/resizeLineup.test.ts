@@ -9,6 +9,7 @@ const SONGS = [{ path: '/s1' }, { path: '/s2' }, { path: '/s3' }] as LibrarySong
 
 function round(overrides: Partial<PartyRoundState> = {}): PartyRoundState {
   return {
+    redoUsed: false,
     shuffledCatalog: SONGS,
     songCursor: 3,
     offeredSongs: SONGS,

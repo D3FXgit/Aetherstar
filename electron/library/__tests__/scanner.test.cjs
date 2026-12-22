@@ -60,6 +60,24 @@ describe('scanner.startScan', () => {
     await expect(retry).resolves.toMatchObject({ done: true })
   })
 
+  it('resolves once the songs are indexed, and a rescan then replaces the loudness pass', async () => {
+    const first = startScan('/library-9', { WorkerClass: FakeWorker })
+    FakeWorker.instances[0].emit('message', { rootPath: '/library-9', indexed: true, done: false })
+    await expect(first).resolves.toMatchObject({ indexed: true })
+
+    // Still reachable while it measures loudness.
+    setGameplayActive(true)
+    setGameplayActive(false)
+    expect(FakeWorker.instances[0].posted).toEqual([{ type: 'pause' }, { type: 'resume' }])
+
+    const second = startScan('/library-9', { WorkerClass: FakeWorker })
+    expect(FakeWorker.instances[0].terminated).toBe(true)
+    FakeWorker.instances[0].emit('exit', 1)
+    await expect(startScan('/library-9', { WorkerClass: FakeWorker })).rejects.toThrow(/already/i)
+    FakeWorker.instances[1].emit('message', { rootPath: '/library-9', done: true })
+    await second
+  })
+
   it('rejects when the worker errors', async () => {
     const promise = startScan('/library-4', { WorkerClass: FakeWorker })
     FakeWorker.instances[0].emit('error', new Error('boom'))

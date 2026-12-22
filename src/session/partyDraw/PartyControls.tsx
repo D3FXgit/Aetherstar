@@ -1,5 +1,5 @@
-// The party draw's two segmented controls: which mode the night is in, and
-// how many singers to draw.
+// The party draw's segmented controls: which mode the night is in, how many
+// singers to draw, and how singers and songs are decided.
 import { useT } from '../../i18n'
 import { du } from '../../scenes/designUnits'
 import { SESSION_COLORS, TEXT } from '../sessionTheme'
@@ -47,6 +47,37 @@ export function PartyModeSwitcher({ onSwitch }: { onSwitch: (mode: 'classic' | '
       <button type="button" aria-pressed="true" style={segmentStyle(true)}>
         {t(SESSION_MODE_LABEL_KEYS.party)}
       </button>
+    </div>
+  )
+}
+
+/** One of a few named choices, in the same track as the pickers around it. */
+export function PartyChoice<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  testId,
+}: {
+  label: string
+  value: T
+  options: readonly { value: T; label: string }[]
+  onChange: (value: T) => void
+  testId: string
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex items-center" style={SEGMENT_TRACK} data-testid={testId}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          onClick={() => option.value !== value && onChange(option.value)}
+          style={segmentStyle(option.value === value)}
+        >
+          {option.label}
+        </button>
+      ))}
     </div>
   )
 }

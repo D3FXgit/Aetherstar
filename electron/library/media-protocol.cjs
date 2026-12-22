@@ -1,9 +1,10 @@
 // Restricted protocol that serves local library media under the app's CSP.
 // Only paths under a known library root or the thumbnails dir are served --
 // never an unchecked file:// passthrough.
-const fs = require('node:fs')
+const path = require('node:path')
 const { protocol } = require('electron')
 const { fileResponse } = require('../media-response.cjs')
+const { thumbnailPathFor } = require('./thumbnail-backfill.cjs')
 const { resolveRequestedPath, requestUrlToPath, isUnderAnyRoot } = require('../protocols.cjs')
 
 const SCHEME = 'aetherstar-media'
@@ -17,7 +18,9 @@ const SCHEME = 'aetherstar-media'
  * aetherstar-media://roots/<absolute path> -- `roots` is just a fixed host
  * label; the path is what src/library/mediaUrl.ts's toLibraryMediaUrl builds:
  * forward slashes, a leading `/` (also ahead of a Windows drive letter) and
- * percent-encoding, `#` and `?` included.
+ * percent-encoding, `#` and `?` included. A cover asked for with `?thumb` is
+ * answered with its song's thumbnail once there is one, so a song list read
+ * before the thumbnails were made still gets them.
  *
  * @param {{ getKnownRoots: () => string[], thumbnailsDir: string }} opts
  */
@@ -40,8 +43,10 @@ function createMediaRequestHandler({ getKnownRoots, thumbnailsDir }) {
         return new Response('', { status: 403 })
       }
 
-      if (!fs.existsSync(resolvedPath)) {
-        return new Response('', { status: 404 })
+      if (request.url.endsWith('?thumb')) {
+        const thumbnail = thumbnailPathFor(thumbnailsDir, path.dirname(requestedPath))
+        const response = await fileResponse(thumbnail, request).catch(() => null)
+        if (response?.ok) return response
       }
 
       try {

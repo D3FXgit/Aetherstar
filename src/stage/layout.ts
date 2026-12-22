@@ -23,6 +23,25 @@ export const STAGE_GRID_CLASS = [
   'p-[clamp(1.25rem,2.6vw,3.5rem)]',
 ].join(' ')
 
+/**
+ * The same grid with a row above the lanes for P1's lyrics (duets and Versus);
+ * the bottom row gives up the height, so the lanes keep theirs. Row 2 is one
+ * compact lyric box high (see LyricBox).
+ */
+export const STAGE_SPLIT_GRID_CLASS = STAGE_GRID_CLASS.replace(
+  /grid-rows-\S+/,
+  'grid-rows-[clamp(4.5rem,10vh,6.5rem)_clamp(3.5rem,calc(3.7vw_+_1.4rem),5.75rem)_minmax(8rem,1fr)_clamp(8rem,17vh,11.25rem)]',
+)
+
+/** The split grid's cells. Both lyric boxes keep to the lanes' column, clear of the score cards. */
+export const STAGE_SPLIT_CELLS = {
+  p1Lyrics: 'col-start-1 row-start-2 self-center w-full min-w-0',
+  lanes: 'col-start-1 row-start-3 self-center min-w-0 w-full',
+  p2Lyrics: 'col-start-1 row-start-4 self-start w-full min-w-0',
+  scores: 'col-start-2 row-start-1 row-span-3 self-start min-w-0',
+  status: 'col-start-1 row-start-4 self-end justify-self-center',
+}
+
 /** Top-left song info card. */
 export const STAGE_SONG_CARD_CELL = 'col-start-1 row-start-1 self-start justify-self-start max-w-full min-w-0'
 

@@ -23,12 +23,14 @@ export interface AudienceDisplaysPayload {
  *
  *   idle        the main screen, without the buttons
  *   lineup      the chosen song, cover centred, with the singers picked so far
+ *   browse      the song highlighted in the song list
+ *   nowPlaying  the jukebox's current song
  *   play        the singer view: the song, the lyrics, the live scores
  *   results     the celebration, without the buttons
  *   scoreboard  the bare ranked table -- the Dev Lab's route, and the fallback
  *               for any host that reports scores without a scene
  */
-export type AudienceView = 'idle' | 'lineup' | 'play' | 'results' | 'scoreboard'
+export type AudienceView = 'idle' | 'lineup' | 'browse' | 'nowPlaying' | 'play' | 'results' | 'scoreboard'
 
 /** Enough of the chosen song for the audience window to draw it and load its chart itself. */
 export interface AudienceSong {
@@ -51,7 +53,6 @@ export interface AudienceSong {
  * micRimColor).
  */
 export interface AudienceSinger {
-  /** Null when the pick was mirrored by name and matched no stored profile. */
   playerId: string | null
   name: string
   /** 1-based, and it is the physical input number -- see src/multiplayer/slots.ts. */
@@ -143,6 +144,8 @@ export interface AudienceState extends ScoreState {
   view: AudienceView
   mode?: SessionMode
   song: AudienceSong | null
+  /** The party draw's songs on offer; `song` is the picked one. Empty everywhere else. */
+  offeredSongs: AudienceSong[]
   /** The singers picked so far -- filling in one at a time during the line-up. */
   singers: AudienceSinger[]
   results: AudienceResultRow[]
@@ -217,6 +220,7 @@ export const EMPTY_AUDIENCE_STATE: AudienceState = {
   combo: 0,
   rank: [],
   song: null,
+  offeredSongs: [],
   singers: [],
   results: [],
   lyrics: null,

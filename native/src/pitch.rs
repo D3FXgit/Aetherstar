@@ -299,14 +299,20 @@ fn rms(samples: &[f32]) -> f32 {
 /// sum_{j=0}^{window-1} (x[j] - x[j+lag])^2. Callers guarantee
 /// `lag + window <= samples.len()`.
 fn squared_difference(samples: &[f32], lag: usize, window: usize) -> f32 {
-    samples[..window]
-        .iter()
-        .zip(&samples[lag..lag + window])
-        .map(|(a, b)| {
-            let d = a - b;
-            d * d
-        })
-        .sum()
+    // Eight running sums instead of one: float additions may not be reordered by
+    // the compiler, so a single sum cannot be vectorised. This is the hot loop.
+    const LANES: usize = 8;
+    let (head, shifted) = (&samples[..window], &samples[lag..lag + window]);
+    let whole = window - window % LANES;
+    let mut sums = [0.0f32; LANES];
+    for (a, b) in head[..whole].chunks_exact(LANES).zip(shifted[..whole].chunks_exact(LANES)) {
+        for lane in 0..LANES {
+            let d = a[lane] - b[lane];
+            sums[lane] += d * d;
+        }
+    }
+    let rest: f32 = head[whole..].iter().zip(&shifted[whole..]).map(|(a, b)| (a - b) * (a - b)).sum();
+    sums.iter().sum::<f32>() + rest
 }
 
 /// YIN step 1: d(tau) = sum_{j=0}^{window-1} (x[j] - x[j+tau])^2
@@ -407,6 +413,33 @@ fn parabolic_interpolate(cmndf: &[f32], tau: usize) -> f32 {
 mod tests {
     use super::*;
     use crate::test_support::{assert_within_cents, synth_sine};
+
+    fn plain_squared_difference(samples: &[f32], lag: usize, window: usize) -> f32 {
+        samples[..window].iter().zip(&samples[lag..lag + window]).map(|(a, b)| (a - b) * (a - b)).sum()
+    }
+
+    #[test]
+    fn squared_difference_matches_the_plain_sum_at_every_length() {
+        let samples = synth_sine(330.0, 16_000, 300);
+        for window in 0..=250 {
+            let (fast, plain) = (squared_difference(&samples, 7, window), plain_squared_difference(&samples, 7, window));
+            assert!((fast - plain).abs() <= 1e-4 * (1.0 + plain), "window {window}: {fast} vs {plain}");
+        }
+    }
+
+    /// `cargo test --release -- --ignored --nocapture squared_difference_speed`
+    #[test]
+    #[ignore]
+    fn squared_difference_speed() {
+        let samples = synth_sine(330.0, 16_000, 460);
+        for (name, run) in [("plain", plain_squared_difference as fn(&[f32], usize, usize) -> f32), ("lanes", squared_difference)] {
+            let started = std::time::Instant::now();
+            for i in 0..2_000_000usize {
+                std::hint::black_box(run(std::hint::black_box(&samples), i % 229, 229));
+            }
+            println!("{name}: {:?}", started.elapsed());
+        }
+    }
 
     fn synth_sine_with_harmonic(fundamental: f32, harmonic_amplitude: f32, sample_rate: u32, num_samples: usize) -> Vec<f32> {
         (0..num_samples)

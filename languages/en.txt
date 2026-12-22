@@ -213,6 +213,11 @@ party.noPlayers.action = Add players
 party.mode.label = Game mode
 party.singers.title = Singers tonight
 party.singers.hint = Drawn fairly, least-sung first
+party.singers.chosenHint.one = Pick who sings
+party.singers.chosenHint.other = Pick who sings, up to {count}
+party.singers.mode = How singers are picked
+party.singers.drawn = Draw
+party.singers.chosen = Choose
 party.count.label = Singers
 party.count.option.one = {count} singer
 party.count.option.other = {count} singers
@@ -228,6 +233,12 @@ party.slot.passDisabled = Nobody left on the bench
 party.songs.title.one = Your mystery song
 party.songs.title.other = Pick one of {count} mystery songs
 party.songs.hint = Passing a mic deals new songs too
+party.songs.randomTitle = Your random song
+party.songs.mode = How the song is picked
+party.songs.three = Pick of three
+party.songs.random = Random song
+party.redo.available = New songs (1 left)
+party.redo.used = New songs (used)
 party.songs.selected = Selected
 # {score} is the song's best score so far, {name} the singer who holds it.
 party.songs.best = Best: {score} by {name}
@@ -237,6 +248,7 @@ party.songs.video = Video
 # {title} is the song's title.
 party.footer.upNext = Up next: {title}
 party.footer.pick = Pick a song
+party.footer.pickSingers = Pick who sings
 party.start = Start singing
 
 # --- Players (roster) ----------------------------------------------------------
@@ -505,6 +517,10 @@ assign.difficulty.harder = Harder
 # --- Audience screen (TV): line-up, scores, results ---------------------------
 audience.lineup.choosingSong = Choosing a song…
 audience.lineup.waiting = Who's singing?
+audience.party.singers = Singing next
+audience.party.songs = Which song will it be?
+audience.browse.title = Choosing a song…
+audience.browse.nowPlaying = Now playing
 audience.scoreboard.leader = Leader
 audience.scoreboard.score = Score
 # {name} is the singer who just moved into first place.

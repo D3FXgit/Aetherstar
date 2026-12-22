@@ -33,8 +33,9 @@ describe('duet parts', () => {
     expect(linesForPart(DUET, 'p2').map(lineStartBeat)).toEqual([4, 8])
   })
 
-  it('stacks a duet\'s lyric boxes P2 over P1, and an ordinary song in one', () => {
-    expect(lyricTracks(DUET).map((track) => track.part)).toEqual(['p2', 'p1'])
+  it('gives a duet and Versus a box per singer, P1 on top, and an ordinary song one', () => {
+    expect(lyricTracks(DUET).map((track) => track.part)).toEqual(['p1', 'p2'])
+    expect(lyricTracks([line('solo', 0)], true).map((track) => track.part)).toEqual(['p1', 'p2'])
     expect(lyricTracks([line('solo', 0)]).map((track) => track.part)).toEqual(['solo'])
   })
 })

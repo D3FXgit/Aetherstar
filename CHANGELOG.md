@@ -13,11 +13,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   decade with its song count; a decade lists oldest first), the sort chip has a Year order, and the
   year from `#YEAR` shows on song tiles and in the preview panel. Existing libraries pick up the
   years on their next automatic re-index, without regenerating thumbnails.
+- Party: choose the singers yourself instead of drawing them, and take one random song instead of
+  picking one of three. Both choices are kept from round to round.
+- Party: a "New songs" button deals new songs to the same singers, once per round.
+- The second screen shows who sings next and the songs on offer during the party draw, the
+  highlighted song while you browse the song list, and the current song in the jukebox.
 
 ### Fixed
 
 - The jump rail's letter or decade choice is kept when you start a song and come back to song
   selection.
+- Party keeps the number of singers from round to round, and no longer opens with one singer when
+  the roster loads late. Stepping back from the countdown finds the same draw again.
+- Searching finds artist and title words together ("abba dancing"), ignores accents, and lists an
+  artist's own songs first. The search box shows a search that is still active.
+- The second screen no longer shows the old line-up after stepping back from the countdown.
+- The Versus bar on the second screen shows the singers' names instead of "Player 1" and "Player 2".
+- Refreshing the library counts unchanged songs, instead of staying at "0 / N".
+
+### Changed
+
+- Duets and Versus show Player 1's lyrics above the pitch bars and Player 2's below, on both screens.
+- Less work while singing: a judged note no longer re-renders the whole stage, the blurred cover is
+  not drawn behind a playing video, and the pitch detector's main loop is about five times faster.
+- Big libraries: songs appear as soon as they are indexed instead of after every song's volume has been
+  measured, thumbnails are made in the background without holding up the app and show as they are
+  ready, and measuring volume runs at low priority and no longer retries files it cannot read.
+- Library refreshes redraw the song list at most ten times a second.
+- Smaller installer: the renderer's libraries are no longer packed a second time.
+
+Thanks to M4fk33s, whose fork (https://github.com/M4fk33s/Aetherstar) inspired several of the
+performance changes.
 
 ## [1.1.1] - 2026-10-29
 

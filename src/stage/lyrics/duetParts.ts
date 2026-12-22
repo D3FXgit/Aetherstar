@@ -63,13 +63,21 @@ export interface LyricTrack {
 
 /**
  * The lyric boxes a chart needs, top to bottom: one for an ordinary song; two
- * for a duet -- P2 above, P1 below, the classic party-karaoke layout, each carrying its own
- * singer's lines plus the shared ones.
+ * for a duet -- P1 above, P2 below, in lane order, each carrying its own
+ * singer's lines plus the shared ones. In Versus both singers get a box even
+ * when they sing the same words.
  */
-export function lyricTracks(lines: SongLine[]): LyricTrack[] {
-  if (!isDuetChart(lines)) return [{ part: 'solo', lines: sortLinesByStart(lines) }]
+export function lyricTracks(lines: SongLine[], versus = false): LyricTrack[] {
+  if (isDuetChart(lines)) {
+    return [
+      { part: 'p1', lines: linesForPart(lines, 'p1') },
+      { part: 'p2', lines: linesForPart(lines, 'p2') },
+    ]
+  }
+  const whole = sortLinesByStart(lines)
+  if (!versus) return [{ part: 'solo', lines: whole }]
   return [
-    { part: 'p2', lines: linesForPart(lines, 'p2') },
-    { part: 'p1', lines: linesForPart(lines, 'p1') },
+    { part: 'p1', lines: whole },
+    { part: 'p2', lines: whole },
   ]
 }

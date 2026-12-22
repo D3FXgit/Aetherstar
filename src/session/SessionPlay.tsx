@@ -48,7 +48,7 @@ export function SessionPlay() {
   // The line-up is passed along because a singer's note ids are numbered
   // within their own lane's lines (see laneParts.ts), and their place in it is
   // their lane.
-  const talliesByPlayer = useSessionScoreReporting(lines, assignedPlayerIds)
+  const readTallies = useSessionScoreReporting(lines, assignedPlayerIds)
 
   // Background library work (scans, loudness analysis, device polling) waits
   // while a song is sung, so it cannot steal time from pitch detection or audio.
@@ -64,6 +64,7 @@ export function SessionPlay() {
   function handleSongEnded() {
     if (assignedPlayerIds.length === 0) return
     const { players: scorePlayers, lineTallyByPlayerId } = useScoreStore.getState()
+    const talliesByPlayer = readTallies()
     const results = assignedPlayerIds.map((playerId) => {
       const score = scorePlayers.find((p) => p.playerId === playerId)?.score ?? 0
       const tallies = talliesByPlayer[playerId] ?? EMPTY_TALLIES

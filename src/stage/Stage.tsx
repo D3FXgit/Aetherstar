@@ -6,7 +6,7 @@ import { useLaneColorsStore } from '../multiplayer/laneColors'
 import { logSongLoad, logSongLoadError } from '../diagnostics/log'
 import { Countdown } from './countdown/Countdown'
 import { countdownSecondsAt, firstNoteMs } from './countdown/secondsUntilGap'
-import { STAGE_GRID_CLASS, STAGE_LYRIC_CELL, STAGE_SONG_CARD_CELL } from './layout'
+import { STAGE_GRID_CLASS, STAGE_LYRIC_CELL, STAGE_SONG_CARD_CELL, STAGE_SPLIT_CELLS, STAGE_SPLIT_GRID_CLASS } from './layout'
 import { ClockLyrics } from './lyrics/ClockLyrics'
 import { isDuetChart } from './lyrics/duetParts'
 import { LyricBox } from './lyrics/LyricBox'
@@ -401,6 +401,9 @@ export function Stage({ chart, sourceDir, overlay, onEnded, skipLeadIn = false, 
 
   const duet = useMemo(() => isDuetChart(chart.lines), [chart.lines])
   const laneColors = useLaneColorsStore((state) => state.colors)
+  const versus = useLaneColorsStore((state) => state.versus)
+  // P1's words above the lanes, P2's below. Without lanes (the jukebox) the boxes stay together.
+  const split = Boolean(overlay) && (duet || versus)
   const countdownTargetMs = useMemo(() => firstNoteMs(chart), [chart])
 
   return (
@@ -424,17 +427,24 @@ export function Stage({ chart, sourceDir, overlay, onEnded, skipLeadIn = false, 
 
         {/* Stage's half of the singer-view grid (the overlay draws the other
             half into the same grid, see ./layout.ts). Never takes pointer events. */}
-        <div className={`${STAGE_GRID_CLASS} pointer-events-none`} style={chromeStyle}>
+        <div className={`${split ? STAGE_SPLIT_GRID_CLASS : STAGE_GRID_CLASS} pointer-events-none`} style={chromeStyle}>
           {showSongCard && (
             <div className={STAGE_SONG_CARD_CELL}>
               <SongInfoCard meta={chart.meta} coverUrl={resolveCoverUrl(sourceDir, chart.meta)} audioRef={audioRef} />
             </div>
           )}
 
-          <motion.div className={STAGE_LYRIC_CELL} style={{ opacity: lyricOpacity }}>
-            {duet ? (
-              // A duet: two compact boxes (P2 over P1), each on its own part's
-              // cursor, read straight off the clock.
+          {split && (
+            <motion.div className={STAGE_SPLIT_CELLS.p1Lyrics} style={{ opacity: lyricOpacity }}>
+              <ClockLyrics part="p1" versus={versus} lines={chart.lines} beatPosition={clock.beatPosition} partColors={laneColors} />
+            </motion.div>
+          )}
+          <motion.div className={split ? STAGE_SPLIT_CELLS.p2Lyrics : STAGE_LYRIC_CELL} style={{ opacity: lyricOpacity }}>
+            {split ? (
+              <ClockLyrics part="p2" versus={versus} lines={chart.lines} beatPosition={clock.beatPosition} partColors={laneColors} />
+            ) : duet ? (
+              // Two compact boxes (P1 over P2), each on its own part's cursor,
+              // read straight off the clock.
               <ClockLyrics lines={chart.lines} beatPosition={clock.beatPosition} partColors={laneColors} />
             ) : (
               <StageLyricLayer lines={chart.lines} progress={clock.progress} />

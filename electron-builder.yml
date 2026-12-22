@@ -15,9 +15,13 @@ directories:
   output: release
   buildResources: build
 # Only what the packaged app actually runs: the built renderer + the Electron entry points.
+# npm `dependencies` are packed too, so renderer libraries (already bundled into dist/
+# by Vite) belong in devDependencies.
 files:
   - dist/**/*
+  - "!dist/**/*.map"
   - electron/**/*
+  - "!electron/**/{__tests__,test-helpers}/**"
   - fixtures/**/*
   - assets/**/*
   - package.json

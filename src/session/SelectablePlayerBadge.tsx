@@ -72,9 +72,6 @@ export function SelectablePlayerBadge({
       whileTap={reduceMotion || disabled ? undefined : 'tap'}
       data-selected={selected}
       {...(selected ? { 'data-mic-number': String(micNumber) } : {})}
-      // The untranslated name, for the audience mirror (src/audience/assignSelectionMirror.ts):
-      // the aria-label is translated and cannot be relied on to contain it.
-      data-player-name={name}
       // A multi-select toggle, so the state is announced rather than only drawn.
       aria-pressed={selected}
       aria-disabled={disabled || undefined}

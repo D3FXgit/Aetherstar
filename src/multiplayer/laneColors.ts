@@ -9,16 +9,19 @@ import { create } from 'zustand'
  */
 interface LaneColorsState {
   colors: readonly string[]
-  setColors: (colors: readonly string[]) => void
+  /** Two singers head to head: each gets their own lyric box, one above the lanes and one below. */
+  versus: boolean
+  setColors: (colors: readonly string[], versus?: boolean) => void
 }
 
 const NONE: readonly string[] = []
 
 export const useLaneColorsStore = create<LaneColorsState>((set, get) => ({
   colors: NONE,
-  setColors: (colors) => {
-    const current = get().colors
-    if (current.length === colors.length && current.every((color, index) => color === colors[index])) return
-    set({ colors: colors.length === 0 ? NONE : colors })
+  versus: false,
+  setColors: (colors, versus = false) => {
+    const { colors: current, versus: wasVersus } = get()
+    if (versus === wasVersus && current.length === colors.length && current.every((color, index) => color === colors[index])) return
+    set({ colors: colors.length === 0 ? NONE : colors, versus })
   },
 }))

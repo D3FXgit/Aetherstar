@@ -3,7 +3,7 @@
 const path = require('node:path')
 const { Worker: RealWorker } = require('node:worker_threads')
 
-/** rootPath -> { promise, worker, childPids } */
+/** rootPath -> { promise, worker, childPids, indexed } */
 const activeScans = new Map()
 
 /**
@@ -27,11 +27,19 @@ function postToWorker(worker, message) {
 // pattern electron/__tests__/ipc-registry.test.cjs uses for `electron`
 // (a normally file-resolvable package outside Electron) doesn't apply here.
 function startScan(rootPath, { onProgress, dbPath, thumbnailsDir, WorkerClass = RealWorker } = {}) {
-  if (activeScans.has(rootPath)) {
+  const running = activeScans.get(rootPath)
+  if (running?.indexed) {
+    // Only measuring loudness by now. The new scan picks that up where it stops.
+    void stopScan(running)
+    activeScans.delete(rootPath)
+  } else if (running) {
     return Promise.reject(new Error(`a scan is already in progress for root: ${rootPath}`))
   }
 
-  const entry = { promise: null, worker: null, childPids: new Set() }
+  const entry = { promise: null, worker: null, childPids: new Set(), indexed: false }
+  const forget = () => {
+    if (activeScans.get(rootPath) === entry) activeScans.delete(rootPath)
+  }
 
   entry.promise = new Promise((resolve, reject) => {
     // A worker that dies (an uncaught exception, an out-of-memory kill, a
@@ -50,6 +58,7 @@ function startScan(rootPath, { onProgress, dbPath, thumbnailsDir, WorkerClass = 
         workerData: { rootPath, dbPath, thumbnailsDir, paused: gameplayActive },
       })
     } catch (error) {
+      queueMicrotask(forget)
       settle(reject, error)
       return
     }
@@ -65,20 +74,28 @@ function startScan(rootPath, { onProgress, dbPath, thumbnailsDir, WorkerClass = 
         return
       }
       if (message?.error) {
+        forget()
         settle(reject, new Error(message.error))
         return
       }
+      if (activeScans.get(rootPath) !== entry) return // replaced by a newer scan
       onProgress?.(message)
-      if (message?.done) settle(resolve, message)
+      if (message?.done) forget()
+      if (message?.indexed) entry.indexed = true
+      // Indexed is enough to show the songs; the worker carries on measuring loudness,
+      // and stays registered so that pausing and quitting still reach it.
+      if (message?.done || message?.indexed) settle(resolve, message)
     })
 
-    worker.on('error', (error) => settle(reject, error))
+    worker.on('error', (error) => {
+      forget()
+      settle(reject, error)
+    })
     worker.on('exit', (code) => {
+      forget()
       entry.childPids.clear()
       settle(reject, new Error(`library scan worker for ${rootPath} exited (code ${code}) before finishing`))
     })
-  }).finally(() => {
-    if (activeScans.get(rootPath) === entry) activeScans.delete(rootPath)
   })
 
   activeScans.set(rootPath, entry)
@@ -100,33 +117,32 @@ function isGameplayActive() {
   return gameplayActive
 }
 
+/** Aborts one scan: its worker, and the ffmpeg processes a terminated thread would leave behind. */
+function stopScan(entry, killProcess = (pid) => process.kill(pid)) {
+  postToWorker(entry.worker, { type: 'abort' })
+  for (const pid of entry.childPids) {
+    try {
+      killProcess(pid)
+    } catch {
+      // Already exited.
+    }
+  }
+  entry.childPids.clear()
+  try {
+    return Promise.resolve(entry.worker?.terminate?.()).catch(() => {})
+  } catch {
+    return Promise.resolve() // Already terminated.
+  }
+}
+
 /**
  * Quit-time teardown: aborts every scan, kills the ffmpeg processes their
  * loudness passes started, and terminates the worker threads.
  *
  * @param {{ killProcess?: (pid: number) => void }} [options] seam for tests
  */
-function terminateAllScans({ killProcess = (pid) => process.kill(pid) } = {}) {
-  const terminations = []
-  for (const entry of activeScans.values()) {
-    postToWorker(entry.worker, { type: 'abort' })
-    for (const pid of entry.childPids) {
-      try {
-        killProcess(pid)
-      } catch {
-        // Already exited.
-      }
-    }
-    entry.childPids.clear()
-    if (entry.worker && typeof entry.worker.terminate === 'function') {
-      try {
-        terminations.push(Promise.resolve(entry.worker.terminate()).catch(() => {}))
-      } catch {
-        // Already terminated.
-      }
-    }
-  }
-  return Promise.all(terminations)
+function terminateAllScans({ killProcess } = {}) {
+  return Promise.all([...activeScans.values()].map((entry) => stopScan(entry, killProcess)))
 }
 
 module.exports = { startScan, setGameplayActive, isGameplayActive, terminateAllScans }

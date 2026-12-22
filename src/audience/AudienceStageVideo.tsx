@@ -97,6 +97,7 @@ export function AudienceStageVideo({ meta, sourceDir, playback }: AudienceStageV
   const videoUrl = meta.videoPath ? resolveMediaPath(sourceDir, meta.videoPath) : null
   const coverUrl = resolveMediaPath(sourceDir, meta.coverPath)
   const [videoFailed, setVideoFailed] = useState(false)
+  const [videoReady, setVideoReady] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const playbackRef = useRef<AudiencePlayback | null>(playback)
@@ -106,6 +107,7 @@ export function AudienceStageVideo({ meta, sourceDir, playback }: AudienceStageV
   // A new song gets a fresh chance at its video.
   useEffect(() => {
     setVideoFailed(false)
+    setVideoReady(false)
     seekTrackerRef.current = createVideoSeekTracker()
   }, [videoUrl])
 
@@ -208,8 +210,9 @@ export function AudienceStageVideo({ meta, sourceDir, playback }: AudienceStageV
   return (
     <div data-testid="audience-stage-media" aria-hidden className="absolute inset-0 overflow-hidden bg-black">
       {/* Always the base layer, exactly as on the host: an undecodable video
-          degrades to the cover with no flash of empty black. */}
-      <AmbientFallback coverUrl={coverUrl} />
+          degrades to the cover with no flash of empty black. Dropped once the
+          video has a picture to cover it with. */}
+      {!(showVideo && videoReady) && <AmbientFallback coverUrl={coverUrl} />}
 
       {showVideo && (
         <video
@@ -221,6 +224,7 @@ export function AudienceStageVideo({ meta, sourceDir, playback }: AudienceStageV
           loop
           muted
           preload="auto"
+          onLoadedData={() => setVideoReady(true)}
           onCanPlay={() => {
             const video = videoRef.current
             const anchor = playbackRef.current

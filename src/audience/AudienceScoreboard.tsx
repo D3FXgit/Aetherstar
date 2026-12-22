@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useAudienceFeed, useAudienceSlice, useAudienceView } from './useAudienceState'
+import { AudienceBrowse } from './AudienceBrowse'
 import { AudienceIdle } from './AudienceIdle'
 import { AudienceLineup } from './AudienceLineup'
 import { AudienceResultsView } from './AudienceResultsView'
@@ -12,6 +13,8 @@ import { installAudienceHostBroadcast } from './audienceBroadcast'
  * everything interactive:
  *
  *   host idle / home          the main screen, without the buttons
+ *   host song list / jukebox  the highlighted or playing song
+ *   host party draw           who sings next, and the songs on offer
  *   host player selection     the song, cover centred, singers listed as picked
  *   host singing              the singer view: song, lyrics, live scores
  *   host results              the celebration, without the buttons
@@ -45,6 +48,9 @@ export function AudienceScoreboard() {
   switch (view) {
     case 'lineup':
       return <LineupView />
+    case 'browse':
+    case 'nowPlaying':
+      return <BrowseView nowPlaying={view === 'nowPlaying'} />
     case 'play':
       return <PlayView />
     case 'results':
@@ -58,8 +64,13 @@ export function AudienceScoreboard() {
 }
 
 function LineupView() {
-  const { song, singers } = useAudienceSlice('song', 'singers')
-  return <AudienceLineup song={song} singers={singers} />
+  const { song, singers, offeredSongs } = useAudienceSlice('song', 'singers', 'offeredSongs')
+  return <AudienceLineup song={song} singers={singers} offeredSongs={offeredSongs} />
+}
+
+function BrowseView({ nowPlaying }: { nowPlaying: boolean }) {
+  const { song } = useAudienceSlice('song')
+  return song ? <AudienceBrowse song={song} nowPlaying={nowPlaying} /> : <AudienceIdle />
 }
 
 function PlayView() {

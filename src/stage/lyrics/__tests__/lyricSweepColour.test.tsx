@@ -135,7 +135,7 @@ describe('the karaoke wipe never paints an empty colour', () => {
   it("duets (host and audience): each box in its part's colour", () => {
     const beat = motionValue(2)
     render(<ClockLyrics lines={duetLines} beatPosition={beat} partColors={[micRimColor(4), micRimColor(5)]} />)
-    const [p2, p1] = screen.getAllByTestId('lyric-box')
+    const [p1, p2] = screen.getAllByTestId('lyric-box')
     expect(p2).toHaveAttribute('data-part', 'p2')
     expectSaneSweep(p1, micRimColor(4))
     expectSaneSweep(p2, micRimColor(5))
@@ -144,7 +144,7 @@ describe('the karaoke wipe never paints an empty colour', () => {
   it("duets with missing or blank lane colours: each part's mic colour", () => {
     const beat = motionValue(2)
     render(<ClockLyrics lines={duetLines} beatPosition={beat} partColors={['']} />)
-    const [p2, p1] = screen.getAllByTestId('lyric-box')
+    const [p1, p2] = screen.getAllByTestId('lyric-box')
     expectSaneSweep(p1, micRimColor(0))
     expectSaneSweep(p2, micRimColor(1))
   })

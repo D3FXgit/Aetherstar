@@ -1,16 +1,19 @@
 import { useT } from '../i18n'
 
 interface SearchBarProps {
+  /** The search still in effect from before the list closed, so the box never hides why songs are missing. */
+  initialQuery?: string
   onQueryChange: (query: string) => void
   resultCount: number
 }
 
-export function SearchBar({ onQueryChange, resultCount }: SearchBarProps) {
+export function SearchBar({ initialQuery, onQueryChange, resultCount }: SearchBarProps) {
   const t = useT()
   return (
     <input
       type="search"
       role="searchbox"
+      defaultValue={initialQuery}
       aria-label={t('songSelect.search.label')}
       placeholder={t('songSelect.search.placeholder', { count: resultCount })}
       // No `outline-none`: the app's focus ring is the only cue a gamepad user gets here.

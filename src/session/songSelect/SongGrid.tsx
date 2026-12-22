@@ -59,7 +59,7 @@ const SongTile = memo(function SongTile({
     >
       {song.thumbnailPath ? (
         <img
-          src={mediaUrl(song.thumbnailPath)}
+          src={`${mediaUrl(song.thumbnailPath)}?thumb`}
           alt=""
           loading="lazy"
           decoding="async"

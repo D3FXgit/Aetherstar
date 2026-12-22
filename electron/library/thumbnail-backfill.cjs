@@ -32,18 +32,35 @@ function encodeThumbnail(nativeImage, coverAbsPath) {
   }
 }
 
-const yieldToEventLoop = () => new Promise((resolve) => setImmediate(resolve))
+/**
+ * The same thumbnail made by the operating system (Windows and macOS), in about
+ * half the time. The other path still serves Linux, files the OS cannot read,
+ * and tall covers, which the OS fits by height.
+ */
+async function createThumbnail(nativeImage, coverAbsPath) {
+  try {
+    const size = { width: THUMBNAIL_WIDTH, height: THUMBNAIL_WIDTH }
+    const image = await nativeImage.createThumbnailFromPath(coverAbsPath, size)
+    if (image.getSize().width >= THUMBNAIL_WIDTH) return image.toJPEG(THUMBNAIL_JPEG_QUALITY)
+  } catch {
+    // Fall through.
+  }
+  return encodeThumbnail(nativeImage, coverAbsPath)
+}
+
+/** Rest as long as the last cover took: decoding holds the main process, and with it all media and IPC. */
+const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * @param {{
  *   pending: { path: string, cover_path: string }[],
  *   thumbnailsDir: string,
- *   encode: (coverPath: string) => Buffer | null,
+ *   encode: (coverPath: string) => Buffer | null | Promise<Buffer | null>,
  *   commit: (entries: { path: string, thumbnailPath: string }[]) => void,
  *   writeFile?: (file: string, data: Buffer) => Promise<void>,
  *   whenIdle?: () => Promise<void>,
  *   isCancelled?: () => boolean,
- *   yieldFn?: () => Promise<void>,
+ *   yieldFn?: (lastCoverMs: number) => Promise<void>,
  *   batchSize?: number,
  * }} options
  * @returns {Promise<{ generated: number, failed: number, cancelled: boolean }>}
@@ -56,12 +73,13 @@ async function runThumbnailBackfill({
   writeFile = (file, data) => fs.promises.writeFile(file, data),
   whenIdle = () => Promise.resolve(),
   isCancelled = () => false,
-  yieldFn = yieldToEventLoop,
+  yieldFn = rest,
   batchSize = DEFAULT_BATCH_SIZE,
 }) {
   let generated = 0
   let failed = 0
   let batch = []
+  let lastCoverMs = 0
   const flush = () => {
     if (batch.length === 0) return
     const entries = batch
@@ -73,12 +91,14 @@ async function runThumbnailBackfill({
 
   for (const song of pending) {
     await whenIdle()
-    await yieldFn()
+    await yieldFn(lastCoverMs)
     if (isCancelled()) {
       flush()
       return { generated, failed, cancelled: true }
     }
-    const jpeg = encode(song.cover_path)
+    const startedAt = performance.now()
+    const jpeg = await encode(song.cover_path)
+    lastCoverMs = performance.now() - startedAt
     if (!jpeg) {
       failed++
       continue
@@ -99,4 +119,4 @@ async function runThumbnailBackfill({
   return { generated, failed, cancelled: false }
 }
 
-module.exports = { runThumbnailBackfill, encodeThumbnail, thumbnailPathFor, DEFAULT_BATCH_SIZE }
+module.exports = { runThumbnailBackfill, createThumbnail, encodeThumbnail, thumbnailPathFor, DEFAULT_BATCH_SIZE }

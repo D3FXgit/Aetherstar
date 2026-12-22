@@ -35,11 +35,14 @@ export function TugOfWarBar({
 
   const p1Profile = players.find((p) => p.id === player1Id)
   const p2Profile = players.find((p) => p.id === player2Id)
-  const p1Name = p1Profile?.name ?? t('duel.player', { number: 1 })
-  const p2Name = p2Profile?.name ?? t('duel.player', { number: 2 })
+  const score1 = scores.find((p) => p.playerId === player1Id)
+  const score2 = scores.find((p) => p.playerId === player2Id)
+  // The audience window has no player profiles, but the scores it is sent carry the names.
+  const p1Name = p1Profile?.name ?? score1?.name ?? t('duel.player', { number: 1 })
+  const p2Name = p2Profile?.name ?? score2?.name ?? t('duel.player', { number: 2 })
 
-  const s1 = scores.find((p) => p.playerId === player1Id)?.score ?? 0
-  const s2 = scores.find((p) => p.playerId === player2Id)?.score ?? 0
+  const s1 = score1?.score ?? 0
+  const s2 = score2?.score ?? 0
 
   const [showLeadChange, setShowLeadChange] = useState(false)
 

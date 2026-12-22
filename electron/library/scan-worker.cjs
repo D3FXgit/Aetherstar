@@ -5,6 +5,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const os = require('node:os')
 const { spawn: nodeSpawn } = require('node:child_process')
 const { isMainThread, parentPort, workerData } = require('node:worker_threads')
 
@@ -265,6 +266,9 @@ async function runLoudnessPass({
         dbApi.updateLoudness(db, song.path, result)
         measured++
       } else {
+        // Not when quitting killed the decoder: this throws once the scan is aborted.
+        await waitWhilePaused()
+        dbApi.markLoudnessFailed(db, song.path)
         skipped++
       }
       report(song.path, false)
@@ -307,13 +311,16 @@ async function runScan({
     )
   }
   let songsParsed = 0
+  /** Songs looked at so far, unchanged ones included: what the progress readout counts. */
+  let songsProcessed = 0
   let errorCount = 0
 
-  const report = (currentPath, done) => {
+  const report = (currentPath, done, indexed) => {
     onProgress?.({
       rootPath,
+      ...(indexed && { indexed }),
       songsFound: songs.length,
-      songsParsed,
+      songsParsed: songsProcessed,
       currentPath,
       done,
       errorCount,
@@ -458,6 +465,7 @@ async function runScan({
     const batchStartedAt = Date.now()
     inTransaction(() => {
       while (index < batchEnd) {
+        songsProcessed++
         scanSong(songs[index])
         index++
         if (Date.now() - batchStartedAt >= batchTimeBudgetMs) break
@@ -469,6 +477,8 @@ async function runScan({
   // false here: the library is browsable, but the scan is not over.
   let loudness = { measured: 0, skipped: 0 }
   if (analyseLoudness) {
+    // The songs are ready: the caller need not wait for hours of decoding.
+    report(null, false, true)
     loudness = await runLoudnessPass({ rootPath, db, onProgress, waitWhilePaused, ...loudnessOptions })
   }
 
@@ -533,6 +543,12 @@ function createWorkerControl(port, { initiallyPaused = false, spawn = nodeSpawn 
     if (child && child.pid) {
       children.add(child)
       const pid = child.pid
+      try {
+        // Background work: whatever is on screen goes first.
+        os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL)
+      } catch {
+        // Already gone, or not allowed; it only runs at normal priority then.
+      }
       port.postMessage({ type: 'child-process', pid, running: true })
       let forgotten = false
       const forget = () => {
@@ -555,6 +571,23 @@ function createWorkerControl(port, { initiallyPaused = false, spawn = nodeSpawn 
   return { waitWhilePaused, trackedSpawn, dispose, isPaused: () => paused, isAborted: () => aborted }
 }
 
+/**
+ * At most one progress message per `intervalMs`: a refresh walks thousands of
+ * unchanged songs in moments, and every message re-renders the song list. A
+ * change of phase, `indexed` and the final `done` always go through.
+ */
+function throttleProgress(send, intervalMs = 100, now = Date.now) {
+  let lastAt = -Infinity
+  let lastPhase
+  return (progress) => {
+    const at = now()
+    if (!progress.done && !progress.indexed && progress.phase === lastPhase && at - lastAt < intervalMs) return
+    lastAt = at
+    lastPhase = progress.phase
+    send(progress)
+  }
+}
+
 // worker_threads entry point -- only runs when this file is spawned as a
 // real Worker (electron/library/scanner.cjs). A plain `require()` from a
 // test or the main thread never executes this branch.
@@ -571,7 +604,7 @@ if (!isMainThread && parentPort && workerData) {
     analyseLoudness: true,
     loudnessOptions: { measure: (audioPath) => measureLoudness(audioPath, { spawn: control.trackedSpawn }) },
     waitWhilePaused: control.waitWhilePaused,
-    onProgress: (progress) => parentPort.postMessage(progress),
+    onProgress: throttleProgress((progress) => parentPort.postMessage(progress)),
   })
     .catch((error) => parentPort.postMessage({ error: String(error.message ?? error) }))
     .finally(() => {
@@ -594,4 +627,5 @@ module.exports = {
   computeFolderSignature,
   generateThumbnail,
   createWorkerControl,
+  throttleProgress,
 }

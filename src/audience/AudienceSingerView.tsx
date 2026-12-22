@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { ClockLyrics } from '../stage/lyrics/ClockLyrics'
+import { isDuetChart } from '../stage/lyrics/duetParts'
 import { useChartLoader } from '../stage/chart/useChartLoader'
 import { useDesignScale } from '../scenes/designUnits'
 import { AudienceSurface } from './AudienceSurface'
@@ -88,6 +89,26 @@ export function AudienceSingerView({
   // (1 at 1080p, 2 at 4K), never down.
   const lyricScale = Math.max(1, useDesignScale())
 
+  // As on the host: P1's words above the lanes, P2's below.
+  const versus = mode === 'battle' && lanes.length >= 2
+  const split = chart !== null && lanes.length > 0 && (versus || isDuetChart(chart.lines))
+  const lyricBox = (part?: 'p1' | 'p2') =>
+    chart && (
+      // The explicit width is load-bearing: at `auto` the w-full box would
+      // collapse to min-content. 100/scale percent laid out is 100 percent
+      // painted, since layout is measured before the transform.
+      <div
+        className="shrink-0"
+        style={{
+          width: `${100 / lyricScale}%`,
+          transform: `scale(${lyricScale})`,
+          transformOrigin: 'center',
+        }}
+      >
+        <ClockLyrics part={part} versus={versus} lines={chart.lines} beatPosition={clock.beatPosition} partColors={laneColors} />
+      </div>
+    )
+
   const videoMeta = useMemo(() => {
     if (!chart) return null
     if (chart.meta.videoPath) return chart.meta
@@ -143,6 +164,7 @@ export function AudienceSingerView({
           </div>
         )}
 
+        {split && lyrics && <div className="flex shrink-0 items-center justify-center">{lyricBox('p1')}</div>}
 
         {/* The lanes take the middle band, between the header and the words. */}
         {chart && lanes.length > 0 ? (
@@ -159,19 +181,7 @@ export function AudienceSingerView({
 
         <div className="flex shrink-0 items-center justify-center">
           {chart && lyrics ? (
-            // The explicit width is load-bearing: at `auto` the w-full box would
-            // collapse to min-content. 100/scale percent laid out is 100 percent
-            // painted, since layout is measured before the transform.
-            <div
-              className="shrink-0"
-              style={{
-                width: `${100 / lyricScale}%`,
-                transform: `scale(${lyricScale})`,
-                transformOrigin: 'center',
-              }}
-            >
-              <ClockLyrics lines={chart.lines} beatPosition={clock.beatPosition} partColors={laneColors} />
-            </div>
+            lyricBox(split ? 'p2' : undefined)
           ) : (
             <p data-testid="audience-lyrics-pending" className="text-[clamp(1rem,2vw,2rem)] font-semibold text-[var(--ae-text-tertiary)]">
               {t('audience.sing.getReady')}

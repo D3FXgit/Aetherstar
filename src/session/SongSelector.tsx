@@ -2,6 +2,7 @@
 // rail and a filter bar, all backed by the library index. Shared by the sung
 // modes and the jukebox; the pieces live in ./songSelect/.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useT } from '../i18n'
 import { BackButton } from '../scenes/SceneHeader'
 import { tokens } from '../design/tokens'
@@ -9,6 +10,7 @@ import { AddLibraryFolderButton } from '../library/AddLibraryFolderButton'
 import { useLibraryStore } from '../library/useLibraryStore'
 import { useSfx } from '../audio/useSfx'
 import type { LibrarySong } from '../library/types'
+import { setAudienceBrowsedSong } from '../audience/audienceBroadcast'
 import { usePlayersStore } from '../players/store'
 import { useSessionStore } from './sessionStore'
 import { DESIGN_UNIT, SURFACE, TEXT, VIEWPORT_HEIGHT, u } from './songSelect/layout'
@@ -54,7 +56,6 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
     roots,
     results,
     filters,
-    scanProgress,
     scanErrors,
     isReindexing,
     searchBase,
@@ -68,7 +69,27 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
     loadFavorites,
     toggleFavorite,
     subscribeToProgress,
-  } = useLibraryStore()
+  } = useLibraryStore(
+    // Everything but the scan's progress, which changes ten times a second (ShortcutBar shows it).
+    useShallow((state) => ({
+      roots: state.roots,
+      results: state.results,
+      filters: state.filters,
+      scanErrors: state.scanErrors,
+      isReindexing: state.isReindexing,
+      searchBase: state.searchBase,
+      favorites: state.favorites,
+      search: state.search,
+      searchQuery: state.searchQuery,
+      loadRoots: state.loadRoots,
+      addRoot: state.addRoot,
+      reindexStaleRoots: state.reindexStaleRoots,
+      refreshScanErrors: state.refreshScanErrors,
+      loadFavorites: state.loadFavorites,
+      toggleFavorite: state.toggleFavorite,
+      subscribeToProgress: state.subscribeToProgress,
+    })),
+  )
   const players = usePlayersStore((state) => state.players)
   const playSfx = useSfx((state) => state.play)
   const sessionMode = useSessionStore((state) => state.mode)
@@ -122,6 +143,10 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
     visibleSongs,
   )
   const selectedPath = selected?.path ?? null
+  useEffect(() => {
+    setAudienceBrowsedSong(selected)
+    return () => setAudienceBrowsedSong(null)
+  }, [selected])
 
   // Every language in the library, remembered while one is chosen (the list then only holds that one).
   const languagesRef = useRef<string[]>([])
@@ -180,6 +205,7 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
         activeLetter={activeRailLabel}
         scanErrors={scanErrors}
         onClearLetter={() => setActiveRailKey(null)}
+        query={filters.query ?? ''}
         onQueryChange={searchQuery}
       />
 
@@ -221,7 +247,6 @@ export function SongSelector({ onSongPicked }: SongSelectorProps) {
         languages={languages}
         jukebox={jukebox}
         isReindexing={isReindexing}
-        scanProgress={scanProgress}
         indexedCount={results.length}
         onSearch={(next) => void search(next)}
         onShuffle={() => setShuffleSeed((seed) => seed + 1 || 1)}

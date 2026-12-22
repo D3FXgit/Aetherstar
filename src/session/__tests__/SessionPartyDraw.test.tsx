@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { SessionPartyDraw } from '../SessionPartyDraw'
 import { useSessionStore } from '../sessionStore'
@@ -109,6 +109,8 @@ describe('SessionPartyDraw', () => {
       selectedSong: null,
       assignedPlayerIds: [],
       sessionSingCounts: {},
+      partyRound: null,
+      partyOptions: { singerCount: 2, singers: 'drawn', songs: 'three', chosenIds: [] },
     })
 
     usePlayersStore.setState({
@@ -306,6 +308,91 @@ describe('SessionPartyDraw', () => {
     await waitFor(() => {
       expect(screen.getByTestId('party-songs-grid')).toBeInTheDocument()
     })
+  })
+
+  const cardTitles = () => screen.getAllByTestId(/^party-song-card-\d+$/).map((card) => card.querySelector('h3')!.textContent)
+  const choice = (group: string, label: string) =>
+    fireEvent.click(within(screen.getByTestId(group)).getByRole('button', { name: label }))
+
+  it('deals new songs once per round, keeping the singers', async () => {
+    renderScene()
+    const redo = await screen.findByTestId('party-redo')
+    const singers = useSessionStore.getState().partyRound!.assignedPlayerIds
+    const before = useSessionStore.getState().partyRound!.offeredSongs
+
+    fireEvent.click(redo)
+    const after = useSessionStore.getState().partyRound!
+    expect(after.offeredSongs).not.toEqual(before)
+    expect(after.assignedPlayerIds).toEqual(singers)
+    expect(redo).toHaveAttribute('aria-disabled', 'true')
+
+    fireEvent.click(redo)
+    expect(useSessionStore.getState().partyRound).toBe(after)
+  })
+
+  it('finds the same draw, redo included, after stepping back from the countdown', async () => {
+    const first = renderScene()
+    fireEvent.click(await screen.findByTestId('party-redo'))
+    const round = useSessionStore.getState().partyRound
+    await waitFor(() => expect(screen.getAllByTestId('party-song-card-0')).toHaveLength(1))
+    fireEvent.doubleClick(screen.getByTestId('party-song-card-0'))
+    act(() => useSessionStore.getState().back())
+    first.unmount()
+
+    renderScene()
+    expect(await screen.findByTestId('party-redo')).toHaveAttribute('aria-disabled', 'true')
+    expect(useSessionStore.getState().partyRound).toBe(round)
+  })
+
+  it('keeps the number of singers for the next round, even when the roster loads late', async () => {
+    const first = renderScene()
+    fireEvent.click(await screen.findByTestId('player-count-1'))
+    act(() => useSessionStore.getState().finishSong([]))
+    first.unmount()
+    renderScene()
+    expect(await screen.findByTestId('player-count-1')).toHaveAttribute('aria-pressed', 'true')
+    expect(useSessionStore.getState().partyRound!.assignedPlayerIds).toHaveLength(1)
+  })
+
+  it('draws two singers when the roster arrives after the screen opened', async () => {
+    usePlayersStore.setState({
+      players: [],
+      load: vi.fn(async () => usePlayersStore.setState({ players: PLAYERS })),
+    })
+    renderScene()
+    expect(await screen.findByTestId('player-count-2')).toHaveAttribute('aria-pressed', 'true')
+    expect(useSessionStore.getState().partyRound!.assignedPlayerIds).toHaveLength(2)
+  })
+
+  it('lets the host choose the singers, up to the number of mics', async () => {
+    renderScene()
+    await screen.findByTestId('party-singers-mode')
+    choice('party-singers-mode', t('party.singers.chosen'))
+    // By test id: a role query walks the whole screen, seven times over.
+    const badge = (name: string) =>
+      screen.getAllByTestId('selectable-player-badge').find((button) => button.textContent?.includes(name))!
+    for (const { id, name } of PLAYERS) {
+      if (useSessionStore.getState().partyOptions.chosenIds.includes(id)) fireEvent.click(badge(name))
+    }
+    expect(screen.getByTestId('party-start-button')).toBeDisabled()
+
+    fireEvent.click(badge('Charlie'))
+    fireEvent.click(badge('Alice'))
+    fireEvent.click(badge('Bob')) // both mics are taken
+    fireEvent.doubleClick(screen.getByTestId('party-song-card-0'))
+    expect(useSessionStore.getState().assignedPlayerIds).toEqual(['p3', 'p1'])
+  })
+
+  it('random song offers one song, ready to start, and toggling does not re-deal', async () => {
+    renderScene()
+    await screen.findByTestId('party-songs-mode')
+    const [firstTitle] = cardTitles()
+    choice('party-songs-mode', t('party.songs.random'))
+    await waitFor(() => expect(screen.getAllByTestId(/^party-song-card-\d+$/)).toHaveLength(1))
+    expect(cardTitles()).toEqual([firstTitle])
+
+    fireEvent.click(screen.getByTestId('party-start-button'))
+    expect(useSessionStore.getState().selectedSong?.title).toBe(firstTitle)
   })
 
   it('clicking Solo/Duet on the mode switcher clears preview and switches back to classic session-select', async () => {

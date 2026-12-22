@@ -1,7 +1,7 @@
 // `play` phase: tallies each singer's note tiers and best line from the hit
 // store, and reports the live score store to the audience window. Keyed by
 // player, so singers sharing a song are scored independently.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { SongLine } from '../contracts/types'
 import { useHitStore } from '../game/state/useHitStore'
 import { useScoreStore } from '../game/state/useScoreStore'
@@ -63,13 +63,6 @@ interface LineScore {
   count: number
 }
 
-// A stable module-level reference (not `{}` inlined at each reset) -- setting
-// state to a fresh object literal every time would defeat React's
-// same-reference bail-out and re-run the `[lines]` reset effect on every
-// render whenever a caller passes a non-memoized `lines` array (e.g. an
-// inline `[]` literal), looping forever.
-const EMPTY_TALLIES_BY_PLAYER: SessionScoreTalliesByPlayer = {}
-
 const NO_PLAYERS: readonly string[] = []
 
 /**
@@ -77,12 +70,14 @@ const NO_PLAYERS: readonly string[] = []
  * @param assignedPlayerIds the line-up, in pick order -- a singer's position in
  *   it is their lane (see MultiplayerGameplay), and so which lines their note
  *   ids refer to. A player not in it is read as lane 0.
+ * @returns a stable function that reads the tallies so far. Not state: a state
+ *   update per judged note re-rendered the whole stage while people sing.
  */
 export function useSessionScoreReporting(
   lines: SongLine[],
   assignedPlayerIds: readonly string[] = NO_PLAYERS,
-): SessionScoreTalliesByPlayer {
-  const [talliesByPlayer, setTalliesByPlayer] = useState<SessionScoreTalliesByPlayer>(EMPTY_TALLIES_BY_PLAYER)
+): () => SessionScoreTalliesByPlayer {
+  const countsByPlayerRef = useRef(new Map<string, { epic: number; good: number; awful: number }>())
   /**
    * How many of the hit store's `total` hits have been tallied. Not an index
    * into `events`: that window stops growing at `MAX_RETAINED_HITS`, so an
@@ -112,7 +107,7 @@ export function useSessionScoreReporting(
     lineScoresByPlayerRef.current = new Map()
     // Hits already in the store were judged against whatever was on before.
     consumedTotalRef.current = useHitStore.getState().total
-    setTalliesByPlayer(EMPTY_TALLIES_BY_PLAYER)
+    countsByPlayerRef.current = new Map()
   }, [lines])
 
   useEffect(() => {
@@ -137,14 +132,10 @@ export function useSessionScoreReporting(
       const newEvents = state.events.slice(Math.max(0, state.events.length - fresh))
       if (newEvents.length === 0) return
 
-      const deltaByPlayer = new Map<string, { epic: number; good: number; awful: number }>()
-
       for (const event of newEvents) {
-        const delta = deltaByPlayer.get(event.playerId) ?? { epic: 0, good: 0, awful: 0 }
-        if (event.tier === 'epic') delta.epic++
-        else if (event.tier === 'good') delta.good++
-        else delta.awful++
-        deltaByPlayer.set(event.playerId, delta)
+        const counts = countsByPlayerRef.current.get(event.playerId) ?? { epic: 0, good: 0, awful: 0 }
+        counts[event.tier]++
+        countsByPlayerRef.current.set(event.playerId, counts)
 
         const line = noteIdToLineFor(event.playerId).get(event.noteId)
         if (line) {
@@ -160,36 +151,27 @@ export function useSessionScoreReporting(
         }
       }
 
-      setTalliesByPlayer((prev) => {
-        const next = { ...prev }
-        for (const [playerId, delta] of deltaByPlayer) {
-          const prevTallies = prev[playerId] ?? EMPTY_TALLIES
-
-          // Only a line the singer actually landed something on is a "best
-          // line": a singer who hit nothing (every note awful) has none.
-          let bestLine: string | null = null
-          let bestAverage = 0
-          for (const [line, { total, count }] of lineScoresByPlayerRef.current.get(playerId) ?? []) {
-            const average = total / count
-            if (average > bestAverage) {
-              const text = lineText(line, spelledWordBreaksRef.current)
-              if (!text) continue
-              bestAverage = average
-              bestLine = text
-            }
-          }
-
-          next[playerId] = {
-            epicCount: prevTallies.epicCount + delta.epic,
-            goodCount: prevTallies.goodCount + delta.good,
-            awfulCount: prevTallies.awfulCount + delta.awful,
-            bestLine,
-          }
-        }
-        return next
-      })
     })
   }, [])
 
-  return talliesByPlayer
+  return useCallback(() => {
+    const tallies: SessionScoreTalliesByPlayer = {}
+    for (const [playerId, { epic, good, awful }] of countsByPlayerRef.current) {
+      // Only a line the singer actually landed something on is a "best
+      // line": a singer who hit nothing (every note awful) has none.
+      let bestLine: string | null = null
+      let bestAverage = 0
+      for (const [line, { total, count }] of lineScoresByPlayerRef.current.get(playerId) ?? []) {
+        const average = total / count
+        if (average > bestAverage) {
+          const text = lineText(line, spelledWordBreaksRef.current)
+          if (!text) continue
+          bestAverage = average
+          bestLine = text
+        }
+      }
+      tallies[playerId] = { epicCount: epic, goodCount: good, awfulCount: awful, bestLine }
+    }
+    return tallies
+  }, [])
 }

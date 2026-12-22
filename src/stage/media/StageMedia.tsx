@@ -84,6 +84,8 @@ export function StageMedia({
   const coverUrl = resolveCoverUrl(sourceDir, meta)
   const backgroundUrl = resolveBackgroundUrl(sourceDir, meta)
   const [videoFailed, setVideoFailed] = useState(false)
+  /** The video has a picture, so it covers the whole stage. */
+  const [videoReady, setVideoReady] = useState(false)
 
   /**
    * The `<audio>` element is the *only* sound source on this stage. Karaoke
@@ -157,6 +159,7 @@ export function StageMedia({
   // A new song gets a fresh chance at its video and its stems.
   useEffect(() => {
     setVideoFailed(false)
+    setVideoReady(false)
   }, [videoUrl])
   useEffect(() => {
     setVocalStemFailed(false)
@@ -215,10 +218,13 @@ export function StageMedia({
           there is one. That way a missing or undecodable video (UltraStar
           libraries are full of MPEG-2 .mpg, and of #VIDEO tags naming files
           that were never copied) degrades to a picture with no flash of empty
-          black, and never blanks the stage. */}
-      <div data-testid="stage-ambient-fallback">
-        <AmbientFallback backgroundUrl={backgroundUrl} coverUrl={coverUrl} />
-      </div>
+          black, and never blanks the stage. Once the video has a picture the
+          layer is dropped: a blurred, moving cover nobody can see is not free. */}
+      {!(videoReady && !videoFailed) && (
+        <div data-testid="stage-ambient-fallback">
+          <AmbientFallback backgroundUrl={backgroundUrl} coverUrl={coverUrl} />
+        </div>
+      )}
       {videoUrl && !videoFailed && (
         <video
           ref={attachVideo}
@@ -227,6 +233,7 @@ export function StageMedia({
           playsInline
           muted
           preload="auto"
+          onLoadedData={() => setVideoReady(true)}
           onError={(event) => {
             // Non-fatal, so not a crash: audio is the clock source, video is
             // decoration, and the background takes its place.

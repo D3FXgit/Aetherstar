@@ -258,6 +258,32 @@ describe('library_roots + songs queries', () => {
 })
 
 // Per-song loudness (electron/library/loudness.cjs -> src/audio/loudness.ts).
+describe('search index trigger', () => {
+  it('is replaced in an older library, and the index still follows a renamed song', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetherstar-trigger-'))
+    const dbPath = path.join(dir, 'library.db')
+    const old = openDb(dbPath)
+    old.exec(`DROP TRIGGER songs_au; CREATE TRIGGER songs_au AFTER UPDATE ON songs BEGIN
+      INSERT INTO songs_fts(songs_fts, rowid, path, artist, title, edition) VALUES ('delete', old.rowid, old.path, old.artist, old.title, old.edition);
+      INSERT INTO songs_fts(rowid, path, artist, title, edition) VALUES (new.rowid, new.path, new.artist, new.title, new.edition);
+    END;`)
+    addRoot(old, '/library')
+    upsertSong(old, makeSongRow())
+    old.close()
+
+    const db = openDb(dbPath)
+    try {
+      expect(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'songs_au'").get().sql).toContain('UPDATE OF')
+      upsertSong(db, makeSongRow({ title: 'Renamed' }))
+      expect(search(db, { query: 'Renamed' })).toHaveLength(1)
+      expect(search(db, { query: 'Satellites' })).toHaveLength(0)
+    } finally {
+      db.close()
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('release year', () => {
   it('stores year and sorts by it with unknown years last', () => {
     const db = openDb(':memory:')

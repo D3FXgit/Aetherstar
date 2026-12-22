@@ -15,6 +15,8 @@ interface SelectorHeaderProps {
   activeLetter: string | null
   scanErrors: ScanErrorEntry[]
   onClearLetter: () => void
+  /** The active search when the list opens. */
+  query: string
   onQueryChange: (query: string) => void
 }
 
@@ -25,6 +27,7 @@ export function SelectorHeader({
   activeLetter,
   scanErrors,
   onClearLetter,
+  query,
   onQueryChange,
 }: SelectorHeaderProps) {
   const t = useT()
@@ -88,7 +91,7 @@ export function SelectorHeader({
           <ScanErrorsButton errors={scanErrors} />
         </div>
       </div>
-      <SearchBar onQueryChange={onQueryChange} resultCount={resultCount} />
+      <SearchBar initialQuery={query} onQueryChange={onQueryChange} resultCount={resultCount} />
     </header>
   )
 }

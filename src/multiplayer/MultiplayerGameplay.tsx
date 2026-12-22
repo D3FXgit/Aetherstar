@@ -14,6 +14,7 @@ import { useHitStore } from '../game/state/useHitStore'
 import { useInstrumentalFade } from '../game/useInstrumentalFade'
 import { useSessionStore } from '../session/sessionStore'
 import { TugOfWarBar } from '../session/duel/TugOfWarBar'
+import { isDuetChart } from '../stage/lyrics/duetParts'
 import { useStageClockContext } from '../stage/timing/StageClockContext'
 import { linesForLane } from './laneParts'
 import { useLaneColorsStore } from './laneColors'
@@ -21,6 +22,8 @@ import {
   STAGE_GRID_CLASS,
   STAGE_LANE_CELL,
   STAGE_SCORE_COLUMN_CELL,
+  STAGE_SPLIT_CELLS,
+  STAGE_SPLIT_GRID_CLASS,
   STAGE_STATUS_CELL,
 } from '../stage/layout'
 import { useMicSlotStore } from './store'
@@ -150,10 +153,14 @@ export function MultiplayerGameplay({ meta, lines, beatPosition, assignedPlayerI
 
   const laneHeightPx = laneHeightForPlayerCount(laneLayers.length)
 
+  const versus = useSessionStore((state) => state.mode) === 'battle' && laneLayers.length >= 2
+  // P1's words above the lanes, P2's below. Stage decides the same way, from the same two facts.
+  const split = versus || isDuetChart(lines)
+
   // The lyric box highlights in the singers' colours (see laneColors.ts).
   useEffect(() => {
-    useLaneColorsStore.getState().setColors(laneLayers.map((layer) => micRimColor(layer.micNumber - 1)))
-  }, [laneLayers])
+    useLaneColorsStore.getState().setColors(laneLayers.map((layer) => micRimColor(layer.micNumber - 1)), versus)
+  }, [laneLayers, versus])
   useEffect(() => () => useLaneColorsStore.getState().setColors([]), [])
 
   const renderLane = (layer: LaneLayer, index: number) => (
@@ -190,17 +197,15 @@ export function MultiplayerGameplay({ meta, lines, beatPosition, assignedPlayerI
     micNumber: layer.micNumber,
   }))
 
-  const sessionMode = useSessionStore((state) => state.mode)
-
   return (
-    <div className={`${STAGE_GRID_CLASS} pointer-events-none`} data-testid="gameplay-overlay">
+    <div className={`${split ? STAGE_SPLIT_GRID_CLASS : STAGE_GRID_CLASS} pointer-events-none`} data-testid="gameplay-overlay">
       <motion.div
         data-testid="lane-stack"
         data-lane-count={laneLayers.length}
-        className={`${STAGE_LANE_CELL} flex flex-col`}
+        className={`${split ? STAGE_SPLIT_CELLS.lanes : STAGE_LANE_CELL} flex flex-col`}
         style={{ gap: `${laneGapPx(laneLayers.length)}px`, opacity: laneOpacity }}
       >
-        {sessionMode === 'battle' && laneLayers.length >= 2 && (
+        {versus && (
           <div className="mb-2 self-center w-full max-w-xl pointer-events-auto">
             <TugOfWarBar
               player1Id={laneLayers[0].playerId}
@@ -214,11 +219,11 @@ export function MultiplayerGameplay({ meta, lines, beatPosition, assignedPlayerI
         {laneLayers.map(renderLane)}
       </motion.div>
 
-      <div className={STAGE_SCORE_COLUMN_CELL}>
+      <div className={split ? STAGE_SPLIT_CELLS.scores : STAGE_SCORE_COLUMN_CELL}>
         <ScoreColumn entries={scoreEntries} />
       </div>
 
-      <div className={STAGE_STATUS_CELL}>
+      <div className={split ? STAGE_SPLIT_CELLS.status : STAGE_STATUS_CELL}>
         <MicStatusPill />
       </div>
     </div>

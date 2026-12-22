@@ -52,6 +52,23 @@ describe('registerMediaProtocol', () => {
     expect(typeof handlers['aetherstar-media']).toBe('function')
   })
 
+  it('answers a cover asked for as a thumbnail with the thumbnail, once there is one', async () => {
+    const { thumbnailPathFor } = require('../thumbnail-backfill.cjs')
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aetherstar-media-'))
+    const thumbnailsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetherstar-thumbs-'))
+    const coverPath = path.join(root, 'cover.jpg')
+    fs.writeFileSync(coverPath, 'full')
+    const { mod, handlers } = requireMediaProtocolWithMockedElectron()
+    mod.registerMediaProtocol({ getKnownRoots: () => [root], thumbnailsDir })
+    const get = async (suffix) =>
+      (await handlers['aetherstar-media'](new Request(toLibraryMediaUrl(coverPath) + suffix))).text()
+
+    expect(await get('?thumb')).toBe('full')
+    fs.writeFileSync(thumbnailPathFor(thumbnailsDir, root), 'small')
+    expect(await get('?thumb')).toBe('small')
+    expect(await get('')).toBe('full')
+  })
+
   it('resolves a request for a file under a known root', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aetherstar-media-'))
     const coverPath = path.join(root, 'cover.jpg')

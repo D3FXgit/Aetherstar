@@ -11,6 +11,11 @@ describe('SearchBar', () => {
     expect(onQueryChange).toHaveBeenLastCalledWith('nova')
   })
 
+  it('shows the search that is still in effect', () => {
+    render(<SearchBar initialQuery="abba" onQueryChange={vi.fn()} resultCount={2} />)
+    expect(screen.getByRole('searchbox')).toHaveValue('abba')
+  })
+
   it('shows the result count in the placeholder text', () => {
     const onQueryChange = vi.fn()
     render(<SearchBar onQueryChange={onQueryChange} resultCount={42} />)

@@ -3,11 +3,11 @@
 // authority for these scenes: components call its actions, never navigate().
 import { create } from 'zustand'
 import type { LibrarySong } from '../library/types'
-import type { SessionMode, SessionPhase, SessionSongResult, SessionStoreState } from './types'
+import type { PartyOptions, SessionMode, SessionPhase, SessionSongResult, SessionStoreState } from './types'
 import type { SceneName } from '../scenes/sceneStore'
 import { useSceneStore } from '../scenes/sceneStore'
 import { useMicHealthStore } from '../game/state/useMicHealthStore'
-import { recordSongSung } from './party/partyDrawLogic'
+import { recordSongSung, type PartyRoundState } from './party/partyDrawLogic'
 import { canStartWith, clampLineupForMode } from './singerLimits'
 import { useCalibrationStore } from '../calibration/calibrationStore'
 import { logCrash } from '../diagnostics/log'
@@ -50,7 +50,8 @@ interface SessionStore extends SessionStoreState, JukeboxPlayerState {
   startJukebox: () => Promise<void>
   setMode: (mode: SessionMode) => void
   confirmPartyDraw: (song: LibrarySong, playerIds: string[]) => void
-  setSongCatalogueCursor: (cursor: number) => void
+  setPartyOptions: (options: Partial<PartyOptions>) => void
+  setPartyRound: (round: PartyRoundState | null) => void
   pickSong: (song: LibrarySong) => void
   assignPlayers: (playerIds: string[]) => void
   beginSong: () => void
@@ -91,7 +92,8 @@ interface SessionStore extends SessionStoreState, JukeboxPlayerState {
   setJukeboxMenuOpen: (open: boolean) => void
 }
 
-const INITIAL_STATE: SessionStoreState & JukeboxPlayerState = {
+/** What a new night starts from. The party options are not in here: they outlive the night. */
+const INITIAL_STATE: Omit<SessionStoreState, 'partyOptions'> & JukeboxPlayerState = {
   phase: 'idle',
   mode: 'classic',
   sessionId: null,
@@ -100,7 +102,7 @@ const INITIAL_STATE: SessionStoreState & JukeboxPlayerState = {
   lastResult: null,
   songsPlayedThisSession: 0,
   sessionSingCounts: {},
-  songCatalogueCursor: 0,
+  partyRound: null,
   jukeboxQueue: [],
   jukeboxPlayId: 0,
   jukeboxMenuOpen: false,
@@ -191,6 +193,7 @@ export function isSessionScene(scene: SceneName): boolean {
 
 export const useSessionStore = create<SessionStore>((set, get) => ({
   ...INITIAL_STATE,
+  partyOptions: { singerCount: 2, singers: 'drawn', songs: 'three', chosenIds: [] },
 
   startSession: async (mode = 'classic') => {
     if (mode === 'jukebox') return get().startJukebox()
@@ -252,8 +255,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     goToPhase('starting')
   },
 
-  setSongCatalogueCursor: (cursor) => {
-    set({ songCatalogueCursor: cursor })
+  setPartyOptions: (options) => {
+    set((state) => ({ partyOptions: { ...state.partyOptions, ...options } }))
+  },
+
+  setPartyRound: (round) => {
+    set({ partyRound: round })
   },
 
   pickSong: (song) => {
@@ -296,6 +303,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         lastResult: results,
         songsPlayedThisSession: state.songsPlayedThisSession + 1,
         sessionSingCounts: recordSongSung(playerIds, state.sessionSingCounts),
+        partyRound: null,
         phase: 'results',
       }
     })

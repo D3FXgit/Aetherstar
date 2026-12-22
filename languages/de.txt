@@ -177,6 +177,11 @@ party.noPlayers.action = Spieler anlegen
 party.mode.label = Spielmodus
 party.singers.title = Heute am Mikro
 party.singers.hint = Fair gezogen, wer am wenigsten gesungen hat, zuerst
+party.singers.chosenHint.one = Such aus, wer singt
+party.singers.chosenHint.other = Such aus, wer singt (höchstens {count})
+party.singers.mode = Wie die Sänger bestimmt werden
+party.singers.drawn = Auslosen
+party.singers.chosen = Aussuchen
 party.count.label = Stimmen
 party.count.option.one = {count} Stimme
 party.count.option.other = {count} Stimmen
@@ -191,6 +196,12 @@ party.slot.passDisabled = Niemand mehr auf der Bank
 party.songs.title.one = Dein Mystery-Song
 party.songs.title.other = Such dir einen von {count} Mystery-Songs aus
 party.songs.hint = Mikro weitergeben bringt auch neue Songs
+party.songs.randomTitle = Dein Zufallssong
+party.songs.mode = Wie der Song bestimmt wird
+party.songs.three = Einer aus drei
+party.songs.random = Zufallssong
+party.redo.available = Neue Songs (noch 1×)
+party.redo.used = Neue Songs (verbraucht)
 party.songs.selected = Ausgewählt
 party.songs.best = Rekord: {score} von {name}
 party.songs.noBest = Noch kein Rekord
@@ -198,6 +209,7 @@ party.songs.duet = Duett
 party.songs.video = Video
 party.footer.upNext = Als Nächstes: {title}
 party.footer.pick = Such dir einen Song aus
+party.footer.pickSingers = Such aus, wer singt
 party.start = Jetzt singen
 
 # --- Spieler (Truppe) -----------------------------------------------------------
@@ -440,6 +452,10 @@ assign.difficulty.harder = Schwerer
 # --- Audience screen (TV): line-up, scores, results ---------------------------
 audience.lineup.choosingSong = Song wird ausgesucht…
 audience.lineup.waiting = Wer singt?
+audience.party.singers = Als Nächstes singen
+audience.party.songs = Welcher Song wird es?
+audience.browse.title = Song wird ausgesucht…
+audience.browse.nowPlaying = Jetzt läuft
 audience.scoreboard.leader = In Führung
 audience.scoreboard.score = Punkte
 # {name} is the singer who just moved into first place.

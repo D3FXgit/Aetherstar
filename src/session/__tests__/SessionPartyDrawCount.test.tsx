@@ -60,7 +60,7 @@ describe('SessionPartyDraw singer count changes', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(libraryApi.search).mockResolvedValue(SONGS)
-    useSessionStore.setState({ mode: 'party', phase: 'party-draw', selectedSong: null, assignedPlayerIds: [], sessionSingCounts: {} })
+    useSessionStore.setState({ mode: 'party', phase: 'party-draw', selectedSong: null, assignedPlayerIds: [], sessionSingCounts: {}, partyRound: null, partyOptions: { singerCount: 2, singers: 'drawn', songs: 'three', chosenIds: [] } })
     usePlayersStore.setState({ players: PLAYERS, load: vi.fn().mockResolvedValue(PLAYERS) })
     useMicSlotStore.setState({
       slots: [1, 2, 3, 4].map((slotNumber) => ({ slotNumber, deviceId: `dev${slotNumber}`, channelIndex: 0 })),

@@ -2,6 +2,7 @@
 import type { LibrarySong } from '../library/types'
 import type { Difficulty } from '../calibration/types'
 import type { LineTally } from '../game/types'
+import type { PartyRoundState } from './party/partyDrawLogic'
 
 /**
  * How a night is played.
@@ -80,6 +81,18 @@ export interface SongHighscoreQuery {
   limit?: number
 }
 
+/** How Party deals its rounds. Kept from round to round and night to night while the app is open. */
+export interface PartyOptions {
+  /** How many singers to draw; fewer sing when the roster or the mics run short, without changing this. */
+  singerCount: number
+  /** `drawn`: the fair draw. `chosen`: the host picks who sings. */
+  singers: 'drawn' | 'chosen'
+  /** `three`: pick one of three mystery songs. `random`: sing the one song that comes up. */
+  songs: 'three' | 'random'
+  /** Who sings in `chosen`, in mic order. */
+  chosenIds: string[]
+}
+
 export interface SessionStoreState {
   phase: SessionPhase
   mode: SessionMode
@@ -91,8 +104,9 @@ export interface SessionStoreState {
   songsPlayedThisSession: number
   /** Per-player sing counts tracked across rounds this session for fair party roulette draws. */
   sessionSingCounts: Record<string, number>
-  /** Shuffled song catalogue cursor persisted across party rounds. */
-  songCatalogueCursor: number
+  partyOptions: PartyOptions
+  /** The party round on the table, so stepping back from the countdown finds the same draw. Null once it is sung. */
+  partyRound: PartyRoundState | null
   /** Jukebox: songs waiting to play after the current one, in order. */
   jukeboxQueue: LibrarySong[]
   /** Jukebox: bumped on every song start, so replaying the same song remounts the stage. */

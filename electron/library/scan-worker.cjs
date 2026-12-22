@@ -354,7 +354,7 @@ async function runScan({
       if ((existing.metaVersion ?? 0) < dbApi.SONG_META_VERSION) {
         try {
           const { chart } = parser.parseChart(buffer)
-          dbApi.updateChartMeta(db, folder, { previewStartSec: chart.meta.previewStartSec })
+          dbApi.updateChartMeta(db, folder, { previewStartSec: chart.meta.previewStartSec, year: chart.meta.year ?? null })
         } catch {
           // Indexed before, unparseable now (e.g. a parser that got stricter):
           // leave the row as it was; the next real change re-evaluates it.
@@ -419,6 +419,7 @@ async function runScan({
         title: chart.meta.title,
         language: chart.meta.language,
         edition: chart.meta.edition,
+        year: chart.meta.year ?? null,
         mp3Path: mp3AbsPath,
         vocalsPath: vocals.absPath,
         instrumentalPath: instrumental.absPath,

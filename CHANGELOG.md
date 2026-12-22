@@ -7,6 +7,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Browse song selection by release year: the jump rail has an A–Z | Decades switch (one row per
+  decade with its song count; a decade lists oldest first), the sort chip has a Year order, and the
+  year from `#YEAR` shows on song tiles and in the preview panel. Existing libraries pick up the
+  years on their next automatic re-index, without regenerating thumbnails.
+
+### Fixed
+
+- The jump rail's letter or decade choice is kept when you start a song and come back to song
+  selection.
+
 ## [1.1.1] - 2026-10-29
 
 ### Changed

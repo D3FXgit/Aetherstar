@@ -361,6 +361,9 @@ songSelect.difficulty.easy = Easy
 songSelect.difficulty.normal = Normal
 songSelect.difficulty.hard = Hard
 songSelect.jumpTo = Jump to
+songSelect.rail.letters = A–Z
+songSelect.rail.decades = Decades
+songSelect.meta.year = {year}
 songSelect.empty.title = No song library yet
 songSelect.empty.description = Add a folder of UltraStar songs to start browsing your library and singing.
 songSelect.empty.noMatches = No songs match yet.
@@ -376,6 +379,7 @@ songSelect.sort.title = Title
 songSelect.sort.recent = Recently added
 songSelect.sort.recentlySung = Recently sung
 songSelect.sort.mostSung = Most sung
+songSelect.sort.year = Year
 # {language} is a song language from the library, or the word for "All" below.
 songSelect.filter.language = Language: {language}
 songSelect.filter.languageAll = All

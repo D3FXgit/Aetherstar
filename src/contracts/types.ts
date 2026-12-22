@@ -31,6 +31,8 @@ export interface SongMeta {
   volume?: number
   language?: string
   edition?: string
+  /** Release year from #YEAR (1900-2100); undefined when absent or implausible. */
+  year?: number
   /**
    * `#START`, converted to milliseconds: how far into the audio playback
    * should begin (skips an intro). The tag itself is in seconds; this field is

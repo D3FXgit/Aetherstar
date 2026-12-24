@@ -21,6 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- macOS: signed builds can use the microphone. The app was missing the audio-input entitlement, so
+  macOS blocked the microphone without asking, and AetherStar never appeared in Privacy & Security >
+  Microphone.
 - The jump rail's letter or decade choice is kept when you start a song and come back to song
   selection.
 - Party keeps the number of singers from round to round, and no longer opens with one singer when

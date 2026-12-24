@@ -1,26 +1,33 @@
 import { isConfigured, type MicSlot } from './types'
 
+/**
+ * Only a *trailing* `#<digits>` is a channel suffix: device ids can contain '#'
+ * themselves (a SingStar wireless receiver's CoreAudio UID is
+ * "...:Wireless Mic #012345678:1130000:1"). Mirrors electron/audio/captureKey.cjs.
+ */
+const CHANNEL_SUFFIX = /^(.+)#(\d+)$/
+
 export function formatCaptureKey(deviceId: string, channelIndex: number): string {
-  return channelIndex === 0 ? deviceId : `${deviceId}#${channelIndex}`
+  // A device id that itself ends in `#<digits>` gets an explicit `#0` so it
+  // is not read back as some other device's channel.
+  return channelIndex === 0 && !CHANNEL_SUFFIX.test(deviceId) ? deviceId : `${deviceId}#${channelIndex}`
 }
 
 /**
  * The device half of a capture key -- the renderer's counterpart to
  * `parseCaptureKey` in electron/audio/captureKey.cjs, and deliberately the same
- * `indexOf('#')` split so the two never disagree about which physical device a
- * running capture belongs to.
+ * trailing-`#<digits>` rule so the two never disagree about which physical
+ * device a running capture belongs to.
  *
  * This exists for disconnect handling: `activeCaptures` is keyed by capture key
  * while `AUDIO_DEVICE_LIST_CHANGED` reports device *ids*, so answering "did the
  * hardware behind this capture just vanish?" needs the mapping back.
  */
 export function deviceIdOfCaptureKey(captureKey: string): string {
-  const separatorIndex = captureKey.indexOf('#')
-  // `<= 0` rather than `=== -1`: a key that is nothing but a suffix has no
-  // device half to return, and an empty string would match no device and so
-  // silently mark the capture as lost.
-  if (separatorIndex <= 0) return captureKey
-  return captureKey.slice(0, separatorIndex)
+  // `.+` before the '#': a key that is nothing but a suffix has no device half,
+  // and an empty string would match no device and so silently mark the capture
+  // as lost -- it is returned whole instead.
+  return CHANNEL_SUFFIX.exec(captureKey)?.[1] ?? captureKey
 }
 
 /**

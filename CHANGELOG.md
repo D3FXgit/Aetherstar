@@ -21,6 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Microphones whose device name contains a "#" can be used. A SingStar wireless receiver
+  ("Wireless Mic #012345678") could not be started in Mic Check or in a song, because its device
+  id was cut off at the "#".
 - The jump rail's letter or decade choice is kept when you start a song and come back to song
   selection.
 - Party keeps the number of singers from round to round, and no longer opens with one singer when

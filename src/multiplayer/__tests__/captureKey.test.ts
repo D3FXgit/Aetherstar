@@ -31,12 +31,19 @@ describe('deviceIdOfCaptureKey', () => {
     expect(deviceIdOfCaptureKey('dev-1#2')).toBe('dev-1')
   })
 
-  it('splits on the first # exactly like the main process parseCaptureKey does', () => {
-    // electron/audio/captureKey.cjs uses indexOf('#'). The two must agree
-    // character-for-character: main decides which native stream to stop, the
-    // renderer decides which activeCaptures entry to drop, and a disconnect
-    // where they disagree tears down the wrong one.
-    expect(deviceIdOfCaptureKey('dev#1#2')).toBe('dev')
+  it('splits only on a trailing #<channel>, so a # inside the device id survives', () => {
+    // A SingStar wireless receiver's CoreAudio UID contains '#'. Must agree with
+    // electron/audio/captureKey.cjs parseCaptureKey: main decides which native
+    // stream to stop, the renderer which activeCaptures entry to drop.
+    const singstar = 'AppleUSBAudioEngine:Nam Tai E&E Products Ltd.:Wireless Mic #012345678:1130000:1'
+    expect(deviceIdOfCaptureKey(singstar)).toBe(singstar)
+    expect(deviceIdOfCaptureKey(`${singstar}#1`)).toBe(singstar)
+    expect(deviceIdOfCaptureKey('dev#1#2')).toBe('dev#1')
+  })
+
+  it('round-trips a device id that itself ends in #<digits>', () => {
+    expect(deviceIdOfCaptureKey(formatCaptureKey('dev#7', 0))).toBe('dev#7')
+    expect(deviceIdOfCaptureKey(formatCaptureKey('dev#7', 2))).toBe('dev#7')
   })
 
   it('leaves a key with nothing before the # alone rather than returning an empty device id', () => {

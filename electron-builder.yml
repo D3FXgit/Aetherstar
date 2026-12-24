@@ -52,6 +52,10 @@ mac:
   # from the environment and builds an unsigned app when they're absent
   # (scripts/check-mac-signing.mjs prints a warning ahead of that).
   hardenedRuntime: true
+  # Mic access under the hardened runtime needs the audio-input entitlement;
+  # the helpers inherit it, since capture can run in a helper process.
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
   gatekeeperAssess: false
 win:
   target:

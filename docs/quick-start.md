@@ -56,7 +56,9 @@ Open **Settings > Audio & Mics**.
 3. **Assign singers** (the **Who's singing?** screen). Choose who is singing, which mic each person uses, and each singer's
    difficulty: Easy, Normal or Hard. Then choose **Start singing**.
 4. **Sing.** After a short countdown the song starts. Notes are shown one line at a time, and a
-   playhead sweeps across the line. You can sing in any octave. Press Esc to pause or leave the song.
+   playhead sweeps across the line. You can sing in any octave. Press ↑/↓ to change the music
+   volume and →/← to change the microphone level while you sing. Press Esc to pause or leave the
+   song; the pause menu also has a **Sound** section with the same levels.
 5. **Results.** Each singer gets a score out of 10,000 and a rank, from Tone Deaf up to Superstar.
    From here you can choose a new song, open the leaderboard, or leave.
 

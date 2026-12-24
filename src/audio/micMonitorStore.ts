@@ -11,6 +11,7 @@ interface MicMonitorState extends MicMonitorSettings {
   load: () => Promise<void>
   setEnabled: (enabled: boolean) => Promise<void>
   setLevel: (level: number) => Promise<void>
+  setFeedbackProtection: (on: boolean) => Promise<void>
 }
 
 export const useMicMonitorStore = create<MicMonitorState>((set, get) => {
@@ -23,8 +24,8 @@ export const useMicMonitorStore = create<MicMonitorState>((set, get) => {
 
   /** Send one change, then adopt what the main process says it actually stored. */
   async function write(patch: Partial<MicMonitorSettings>): Promise<void> {
-    const { enabled, level } = get()
-    const next: MicMonitorSettings = { enabled, level, ...patch }
+    const { enabled, level, feedbackProtection } = get()
+    const next: MicMonitorSettings = { enabled, level, feedbackProtection, ...patch }
     // Optimistic, before the await: waiting a round trip to move the control
     // under the user's thumb would make the slider feel broken.
     set(next)
@@ -46,5 +47,6 @@ export const useMicMonitorStore = create<MicMonitorState>((set, get) => {
 
     setEnabled: (enabled) => write({ enabled }),
     setLevel: (level) => write({ level }),
+    setFeedbackProtection: (feedbackProtection) => write({ feedbackProtection }),
   }
 })

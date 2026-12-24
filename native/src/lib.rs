@@ -289,6 +289,13 @@ impl AudioBridge {
         }
     }
 
+    /// Lets the monitor's runaway guard mute a pinned input (on) or never (off).
+    /// Read by every monitor output once per buffer, so it applies at once.
+    #[napi]
+    pub fn set_mic_feedback_protection(&self, enabled: bool) {
+        self.monitor_settings.set_feedback_protection(enabled);
+    }
+
     /// Turns live microphone monitoring -- the "karaoke effect" -- on or off,
     /// and sets its level. `level` is 0..1 as the user's slider reports it; the
     /// mapping to an actual gain (and its hard sub-unity ceiling) lives in

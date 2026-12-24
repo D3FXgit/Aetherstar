@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent } from '@testing-library/react'
 import { getSong } from '../../../library/api'
 import { clearSongGainCache } from '../../../audio/songGain'
 import { StageMedia } from '../StageMedia'
+import { songLevelKeysArmed } from '../../pause/songLevels'
 import type { SongChart } from '../../../contracts/types'
 
 vi.mock('../../../library/api', () => ({ getSong: vi.fn().mockResolvedValue(null) }))
@@ -63,6 +64,17 @@ describe('StageMedia', () => {
 
     const audio = document.querySelector('audio')
     expect(audio?.getAttribute('src')).toBe('app-media://media/abs/fixtures/sample-song/song.mp3')
+  })
+
+  it('lets the mid-song level keys work while the song plays, and not once its audio has failed', () => {
+    const chart = chartWith({ mp3Path: 'missing.mp3' })
+    const { unmount } = render(<StageMedia chart={chart} sourceDir={SOURCE_DIR} />)
+    expect(songLevelKeysArmed()).toBe(true)
+
+    fireEvent.error(document.querySelector('audio')!)
+    expect(songLevelKeysArmed()).toBe(false)
+    unmount()
+    expect(songLevelKeysArmed()).toBe(false)
   })
 
   it('renders a GlassErrorState when the audio element fails to load', () => {

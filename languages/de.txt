@@ -60,6 +60,8 @@ settings.monitor.hear.description = Eure Stimmen kommen beim Singen aus den Boxe
 settings.monitor.level.label = Mikro-Lautstärke
 settings.monitor.level.description = Wenn es pfeift, dreh runter oder geh mit dem Mikro weiter weg von den Boxen.
 settings.monitor.level.disabled = Schalte „Mikros über die Boxen“ ein, um die Lautstärke einzustellen.
+settings.monitor.protection.label = Rückkopplungsschutz
+settings.monitor.protection.description = Schaltet ein Mikro kurz stumm, wenn es pfeift. Ausschalten, falls deine Stimme bei lautem Singen aussetzt.
 
 # --- Einstellungen > Song-Ordner ---------------------------------------------
 settings.library.title = Song-Ordner
@@ -238,6 +240,10 @@ sing.pause.restart = Song neu starten
 sing.pause.quit = Zurück zur Songauswahl
 sing.pause.quitParty = Party beenden
 sing.pause.getReady = Mach dich bereit
+sing.pause.sound = Ton
+sing.levels.music = Musik {percent} %
+sing.levels.mic = Mikro {percent} %
+sing.levels.micOff = Mikro {percent} % (Mikros über die Boxen ist aus)
 
 # --- Singen > Der Song --------------------------------------------------------
 # gameplay

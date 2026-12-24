@@ -9,6 +9,7 @@ import { isNativelyPlayableVideo } from './isNativelyPlayableVideo'
 import { resolveBackgroundUrl, resolveCoverUrl, resolveExactMediaPath, resolveMediaPath } from './resolveMediaPath'
 import { planStemPlayback } from './stemPlan'
 import { useStemAudio } from './useStemAudio'
+import { useArmSongLevelKeys } from '../pause/songLevels'
 
 interface StageMediaProps {
   chart: SongChart
@@ -198,7 +199,11 @@ export function StageMedia({
   // Only once every candidate clock source is exhausted is this fatal --
   // losing the clock is losing gameplay, so the plan gets to try the
   // alternatives first, each at most once.
-  if (failedClockUrls.size > 0 && !audioUrl) {
+  const clockLost = failedClockUrls.size > 0 && !audioUrl
+  // The mid-song ↑/↓/←/→ level keys work while this song can play; on the
+  // error screen below the arrows go back to moving focus.
+  useArmSongLevelKeys(!clockLost)
+  if (clockLost) {
     return (
       <div className="absolute inset-0 bg-black flex z-50">
         <GlassErrorState

@@ -15,7 +15,10 @@ const fs = require('node:fs')
  * happens to be at zero is worse than no toggle. 0.5 maps (via the native
  * square taper) to well below the song, which is exactly "a bit quieter".
  */
-const DEFAULT_MIC_MONITOR_SETTINGS = { enabled: false, level: 0.5 }
+// feedbackProtection: the native runaway guard may mute a mic pinned near full
+// scale. On unless the user explicitly turned it off -- including for files
+// written before the setting existed.
+const DEFAULT_MIC_MONITOR_SETTINGS = { enabled: false, level: 0.5, feedbackProtection: true }
 
 /** The slider's range. The *gain* ceiling that actually matters for feedback is enforced in Rust. */
 const MIN_LEVEL = 0
@@ -37,7 +40,11 @@ function clampLevel(value) {
  */
 function normalizeMicMonitorSettings(value) {
   const source = value && typeof value === 'object' ? value : {}
-  return { enabled: source.enabled === true, level: clampLevel(source.level) }
+  return {
+    enabled: source.enabled === true,
+    level: clampLevel(source.level),
+    feedbackProtection: source.feedbackProtection !== false,
+  }
 }
 
 function readMicMonitorSettings(settingsPath) {

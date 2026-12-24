@@ -46,6 +46,7 @@ const OFFLINE_AUDIO_BRIDGE = {
   // monitor -- but the setting still has to be readable and writable, or
   // Settings would throw instead of showing a switch that does nothing yet.
   setMicMonitoring: () => {},
+  setMicFeedbackProtection: () => {},
 }
 
 // Must run before app.whenReady() -- Electron requires privileged schemes to

@@ -1,4 +1,6 @@
-import type { CSSProperties, InputHTMLAttributes } from 'react'
+import type { CSSProperties, InputHTMLAttributes, KeyboardEvent } from 'react'
+import { markDirectionalInput } from '../../input/navMode'
+import { DPAD_HORIZONTAL_ATTRIBUTE, moveFocus } from '../../input/spatialNavigation'
 import { tokens } from '../tokens'
 
 type Accent = keyof typeof tokens.accent
@@ -58,6 +60,7 @@ export function GlassSlider({
   accent = 'cyan',
   className,
   disabled,
+  onKeyDown,
   ...rest
 }: GlassSliderProps) {
   const color = tokens.accent[accent]
@@ -76,6 +79,28 @@ export function GlassSlider({
     '--gs-thumb-shadow': '0 1px 4px rgba(0,0,0,.5)',
   } as CSSProperties
 
+  // Arrow keys are handled here rather than left to the browser: Up/Down leave
+  // the slider like any other row (a native range would swallow all four
+  // arrows and trap keyboard focus), and Left/Right step the value in code so
+  // the gamepad's d-pad -- which arrives as a synthetic keydown via
+  // data-dpad-horizontal, and a synthetic key never moves a native range --
+  // adjusts it too.
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(event)
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      markDirectionalInput()
+      moveFocus(event.key === 'ArrowUp' ? 'up' : 'down')
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault()
+      const stepped = value + (event.key === 'ArrowRight' ? step : -step)
+      // Rounded to the step so repeated presses do not accumulate float error.
+      const snapped = Math.round((stepped - min) / step) * step + min
+      onChange(Number(Math.min(max, Math.max(min, snapped)).toFixed(6)))
+    }
+  }
+
   return (
     <span className={['flex min-w-0 items-center gap-3', className].filter(Boolean).join(' ')}>
       <input
@@ -87,6 +112,8 @@ export function GlassSlider({
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
+        onKeyDown={handleKeyDown}
+        {...{ [DPAD_HORIZONTAL_ATTRIBUTE]: 'adjust' }}
         // 44px tall, not 6px: the input *is* the hit target, and the painted
         // track is a 6px stripe Chromium centres inside it. A 6px-tall control
         // is unhittable with a pointer and invisible from a sofa.

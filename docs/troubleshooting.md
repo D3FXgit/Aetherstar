@@ -80,6 +80,16 @@ Use the volume mixer at the top of **Settings > Audio & Mics**. It has separate 
 music**. To hear the singers through the speakers, turn on **Hear the microphones** in the same
 pane and set **Microphone level**.
 
+During a song you don't have to leave it: press ↑/↓ for the music and →/← for the microphone
+level, or press Esc and use the **Sound** section of the pause menu.
+
+## My voice cuts out when I sing loudly
+
+**Feedback protection** mutes a microphone for a moment when it starts to howl through the speakers.
+A very loud voice close to the mic can set it off too. If that happens, turn off **Feedback
+protection** under **Karaoke effect** in **Settings > Audio & Mics**, or in the pause menu's
+**Sound** section, and keep the speakers in front of the singers rather than behind them.
+
 ## The menu plays my songs (or the wrong music)
 
 By default the menus play random songs from your library, each for up to 90 seconds, starting at

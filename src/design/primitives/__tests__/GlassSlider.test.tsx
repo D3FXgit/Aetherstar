@@ -121,4 +121,46 @@ describe('GlassSlider', () => {
       render(<GlassSlider label="Microphone level" value={1} min={1} max={1} onChange={() => {}} />),
     ).not.toThrow()
   })
+
+  it('steps its value on Left/Right itself, so a gamepad d-pad can adjust it', () => {
+    const onChange = vi.fn()
+    render(<GlassSlider label="Music" value={0.6} step={0.05} onChange={onChange} />)
+    const slider = screen.getByRole('slider')
+    expect(slider).toHaveAttribute('data-dpad-horizontal', 'adjust')
+    fireEvent.keyDown(slider, { key: 'ArrowRight' })
+    expect(onChange).toHaveBeenLastCalledWith(0.65)
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' })
+    expect(onChange).toHaveBeenLastCalledWith(0.55)
+  })
+
+  it('never steps past its range', () => {
+    const onChange = vi.fn()
+    render(<GlassSlider label="Music" value={1} step={0.05} onChange={onChange} />)
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' })
+    expect(onChange).toHaveBeenLastCalledWith(1)
+  })
+
+  it('moves focus on Up/Down instead of changing the value', () => {
+    const onChange = vi.fn()
+    render(
+      <div>
+        <button id="above" type="button">Above</button>
+        <GlassSlider id="slider" label="Music" value={0.6} onChange={onChange} />
+        <button id="below" type="button">Below</button>
+      </div>,
+    )
+    const place = (id: string, top: number) => {
+      document.getElementById(id)!.getBoundingClientRect = () =>
+        ({ left: 0, top, right: 100, bottom: top + 40, width: 100, height: 40, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    }
+    place('above', 0)
+    place('slider', 60)
+    place('below', 120)
+    const slider = screen.getByRole('slider')
+    slider.focus()
+    const event = fireEvent.keyDown(slider, { key: 'ArrowDown' })
+    expect(event).toBe(false) // default prevented: the native range must not also step
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Below' })).toHaveFocus()
+  })
 })

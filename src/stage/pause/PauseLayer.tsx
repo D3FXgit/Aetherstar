@@ -6,6 +6,9 @@ import { useSessionStore } from '../../session/sessionStore'
 import { usePauseStore } from './pauseStore'
 import { quitSong } from './quitSong'
 import { usePauseGamepadStart } from './usePauseGamepadStart'
+import { LevelReadout } from './LevelReadout'
+import { PauseSoundControls } from './PauseSoundControls'
+import { useSongLevelKeys } from './useSongLevelKeys'
 
 /**
  * The pause menu and its 3-2-1 resume lead-in, drawn over the song.
@@ -19,11 +22,12 @@ export function PauseLayer({ enabled = true }: { enabled?: boolean }) {
   const resumeCountdown = usePauseStore((state) => state.resumeCountdown)
 
   usePauseGamepadStart(() => usePauseStore.getState().toggle(), enabled)
+  useSongLevelKeys(enabled)
 
   if (!enabled) return null
   if (phase === 'menu') return <PauseMenu />
   if (phase === 'resuming' && resumeCountdown !== null) return <ResumeLeadIn seconds={resumeCountdown} />
-  return null
+  return <LevelReadout />
 }
 
 function PauseMenu() {
@@ -46,7 +50,7 @@ function PauseMenu() {
         aria-labelledby={titleId}
         data-focus-scope
         data-testid="pause-menu"
-        className="mx-6 w-full max-w-md rounded-3xl border border-white/10 bg-[#0e0e14]/95 p-8"
+        className="mx-6 max-h-[calc(100vh-3rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/10 bg-[#0e0e14]/95 p-8"
       >
         <h2 id={titleId} className="text-3xl font-bold text-[var(--ae-text-primary)]">
           {t('sing.pause.title')}
@@ -65,6 +69,7 @@ function PauseMenu() {
             {partyMode ? t('sing.pause.quitParty') : t('sing.pause.quit')}
           </PauseButton>
         </div>
+        <PauseSoundControls />
       </div>
     </div>
   )
